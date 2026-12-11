@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070a12">
+  <meta name="description" content="Astrogue — survive the outer rim.">
+  <title>Astrogue</title>
+  <link rel="stylesheet" href="fonts/jetbrains-mono-nerd.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app" ng-app="astrogue" ng-controller="AstrogueController as app">
+    <canvas id="gameCanvas" width="1280" height="720" aria-label="Astrogue game arena"></canvas>
+    <header class="topbar">
+      <div class="brand"><div class="brand-mark"><span>✦</span></div><div>ASTROGUE<small>OUTER RIM // SURVIVAL PROTOCOL</small></div></div>
+      <div class="top-meta"><span class="credit-readout">CREDITS <strong ng-bind="app.credits">0</strong></span><span>SECTOR 07 / UNKNOWN</span><span id="connection" class="connection"><i class="connection-dot"></i><span id="connectionText" ng-bind="app.connectionText">CONNECTING</span></span></div>
+    </header>
+    <section id="sidePanel" class="side-panel" ng-show="app.phase !== 'menu'" aria-live="polite">
+      <div class="hud-panel">
+        <div class="eyebrow">Hull integrity</div>
+        <div class="stat-head"><div class="stat-value" id="hpValue"><span ng-bind="app.hp"></span> <small ng-bind="' / ' + app.maxHp"></small></div><div class="eyebrow">HP</div></div>
+        <div class="meter"><div id="hpFill" class="meter-fill hp" ng-style="{width: app.hpRatio + '%'}"></div></div>
+        <div class="stat-row"><span>Pilot</span><strong id="pilotName" ng-bind="app.pilotName">CASUAL</strong></div>
+      </div>
+      <div class="hud-panel">
+        <div class="eyebrow">Neural sync</div>
+        <div class="stat-head"><div class="stat-value" id="xpValue" ng-bind="app.xpText">LV 01 · 0 / 35 XP</div><div class="eyebrow">XP</div></div>
+        <div class="meter"><div id="xpFill" class="meter-fill xp" ng-style="{width: app.xpRatio + '%'}"></div></div>
+        <div class="stat-row"><span>Auto-fire</span><strong id="fireState" ng-bind="app.fireState" ng-style="{color: app.fireColor}">OFF [F]</strong></div>
+        <div class="stat-row"><span>Dash drive</span><strong id="dashState" ng-bind="app.dashState" ng-style="{color: app.dashColor}">READY [SPACE]</strong></div>
+        <div class="stat-row" id="ultimateRow" ng-show="app.isPrism"><span>Spectrum core</span><strong id="ultimateState" ng-bind="app.ultimateState">LOCKED [E]</strong></div>
+      </div>
+    </section>
+    <aside id="wavePanel" class="wave-panel" ng-show="app.phase !== 'menu'">
+      <div class="eyebrow">Threat index</div>
+      <div class="wave-number" id="waveNumber"><span ng-bind="app.waveNumber">01</span><span ng-bind="' / ' + app.totalWaves"> / 10</span></div>
+      <div class="wave-state" id="waveState" ng-bind="app.waveState">HOSTILES INBOUND</div><div class="score-readout">RUN SCORE <strong id="scoreValue" ng-bind="app.scoreText">000000</strong></div>
+    </aside>
+    <footer class="bottom-bar">
+      <div class="control-hints"><button class="hud-save-button" type="button" ng-show="app.phase === 'playing'" ng-click="app.saveRun()">SAVE RUN</button><span class="hint"><kbd id="moveHint" ng-bind="app.moveHint">W A S D</kbd> MOVE</span><span class="hint"><kbd>MOUSE</kbd> AIM</span><span class="hint"><kbd id="fireHint" ng-bind="app.fireHint">F</kbd> FIRE</span><span class="hint"><kbd id="dashHint" ng-bind="app.dashHint">SPACE</kbd> DASH</span><span id="ultimateHint" class="hint" ng-show="app.isPrism"><kbd id="ultimateKeyHint" ng-bind="app.ultimateKeyHint">E</kbd> SPECTRUM</span></div>
+      <div class="bottom-status">FLIGHT SYSTEMS // <span id="fpsValue" ng-bind="app.fpsText">-- FPS</span></div>
+    </footer>
+    <div id="titleScreen" class="overlay title-screen" ng-show="app.phase === 'menu' && app.screen === 'title'">
+      <section class="title-panel">
+        <div class="title-mark">✦ // DEEP SPACE SURVIVAL</div>
+        <h1 class="game-title">AST<span class="rogue-flesh">ROGUE</span></h1>
+        <p class="title-copy">THE OUTER RIM IS ALIVE. IT KNOWS YOU ARE HERE.</p>
+        <button id="enterMainMenu" class="action-button title-button" type="button" ng-click="app.enterMainMenu()">INITIALIZE PILOT LINK</button>
+      </section>
+      <div class="flesh-eye eye-left"></div><div class="flesh-eye eye-right"></div>
+    </div>
+    <div id="mainMenu" class="overlay" ng-show="app.phase === 'menu' && app.screen === 'main'">
+      <section class="panel main-menu-panel">
+        <div class="panel-kicker">Outer rim / command interface</div>
+        <h1>AST<span class="rogue-flesh">ROGUE</span></h1>
+        <p class="panel-copy">A living sector. Ten hostile waves. Two ancient bosses. One vessel left to pilot.</p>
+        <div class="main-menu-actions">
+          <button id="openHangar" class="action-button" type="button" ng-click="app.openHangar()">OPEN HANGAR</button>
+          <button id="openSaves" class="action-button secondary-button" type="button" ng-click="app.openSaves()">RUN SLOTS</button>
+          <button id="openShop" class="action-button secondary-button" type="button" ng-click="app.openShop()">PRISM SHOP</button>
+          <button id="openSettings" class="action-button secondary-button" type="button" ng-click="app.openSettings()">FLIGHT SETTINGS</button>
+        </div>
+        <div class="progression-readout"><span>AVAILABLE CREDITS</span><strong ng-bind="app.credits">0</strong></div>
+      </section>
+    </div>
+    <div id="menu" class="overlay" ng-show="app.phase === 'menu' && app.screen === 'hangar'">
+      <section class="panel hangar-panel">
+        <div class="panel-kicker">Shipyard / vessel authorization</div>
+        <h1>SELECT <em>FRAME.</em></h1>
+        <p class="panel-copy">Inspect each vessel. Earn credits during runs to authorize additional frames.</p>
+        <div class="hangar-heading"><span>AVAILABLE FRAMES</span><strong><span ng-bind="app.credits">0</span> CR</strong></div>
+        <div class="slot-picker">
+          <span>NEW RUN SLOT</span>
+          <button type="button" ng-repeat="slot in app.saveSlots track by slot.slot" ng-class="{selected: app.selectedSlot === slot.slot}" ng-disabled="!!slot.data" ng-click="app.selectSlot(slot.slot)">SLOT 0{{slot.slot}} · {{slot.data ? 'OCCUPIED' : 'EMPTY'}}</button>
+        </div>
+        <div id="classGrid" class="class-grid" ng-cloak>
+          <article class="class-card" ng-repeat="ship in app.ships track by ship.id" ng-attr-style="--ship-color: {{ship.color}}">
+            <div class="ship-preview" ng-class="'ship-' + ship.shape"><canvas width="220" height="130" data-ship-model ng-attr-data-model="{{ship.shape}}"></canvas></div>
+            <strong ng-bind="ship.name"></strong>
+            <span ng-bind="ship.desc"></span>
+            <small ng-bind="ship.stats"></small>
+            <button class="ship-action" type="button" ng-if="app.isUnlocked(ship)" ng-disabled="!app.selectedSlot || app.saveSlots[app.selectedSlot - 1].data" ng-click="app.start(ship)">LAUNCH · SLOT 0{{app.selectedSlot}}</button>
+            <button class="ship-action locked" type="button" ng-if="!app.isUnlocked(ship)" ng-disabled="app.credits < app.costs[ship.name]" ng-click="app.purchase(ship)">UNLOCK · {{app.costs[ship.name]}} CR</button>
+          </article>
+        </div>
+        <div class="menu-actions"><button id="backToMainMenu" class="action-button secondary-button" type="button" ng-click="app.backToMain()">BACK TO COMMAND</button></div>
+      </section>
+    </div>
+    <div id="cards" class="overlay" ng-show="app.phase === 'cards'">
+      <section class="panel">
+        <div class="panel-kicker">Skill selection / pause</div>
+        <h1>CHOOSE <em>SKILLS.</em></h1>
+        <p class="panel-copy">Select one upgrade to continue your run.</p>
+        <div id="cardRow" class="card-grid"></div>
+      </section>
+    </div>
+    <div id="saveMenu" class="overlay" ng-show="app.phase === 'menu' && app.screen === 'saves'">
+      <section class="panel saves-panel">
+        <div class="panel-kicker">Persistent memory / three run slots</div>
+        <h1>RUN <em>ARCHIVE.</em></h1>
+        <div class="save-slot-list">
+          <article class="save-slot" ng-repeat="slot in app.saveSlots track by slot.slot">
+            <div><strong>RUN SLOT 0{{slot.slot}}</strong><span ng-if="slot.data">{{slot.data.className}} · WAVE {{slot.data.wave}} · SCORE {{slot.data.score}}</span><span ng-if="!slot.data">EMPTY / READY FOR DEPLOYMENT</span></div>
+            <div class="save-actions">
+              <button type="button" ng-if="slot.data" ng-click="app.loadSlot(slot)">RESUME</button>
+              <button type="button" ng-if="slot.data" class="danger-button" ng-click="app.deleteSlot(slot)">DELETE</button>
+              <button type="button" ng-if="!slot.data" ng-click="app.selectSlot(slot.slot); app.openHangar()">SELECT</button>
+            </div>
+          </article>
+        </div>
+        <button class="action-button secondary-button" ng-click="app.backToMain()">BACK TO COMMAND</button>
+      </section>
+    </div>
+    <div id="shop" class="overlay shop-overlay" ng-show="app.phase === 'menu' && app.screen === 'shop'">
+      <section class="panel shop-panel">
+        <div class="panel-kicker">Boss salvage / permanent ship systems</div>
+        <h1>PRISM <em>EXCHANGE.</em></h1>
+        <div class="shop-balance">AVAILABLE PRISMS <strong ng-bind="app.prisms">0</strong></div>
+        <label class="shop-ship-select">INSTALL FOR SHIP
+          <select ng-model="app.shopClassId" ng-options="ship.id as ship.name for ship in app.ships"></select>
+        </label>
+        <div class="shop-grid">
+          <article class="shop-item" ng-repeat="item in app.shopItems track by item.id">
+            <strong ng-bind="item.name"></strong><span ng-bind="item.description"></span>
+            <small>OWNED · {{app.shopSkillCount(item.id)}} / {{item.max}}</small>
+            <button type="button" ng-disabled="app.prisms < item.cost || app.shopSkillCount(item.id) >= item.max" ng-click="app.buySkill(item.id)">INSTALL · {{item.cost}} PRISMS</button>
+          </article>
+        </div>
+        <button class="action-button secondary-button" ng-click="app.backToMain()">BACK TO COMMAND</button>
+      </section>
+    </div>
+    <div id="settings" class="overlay" ng-show="app.phase === 'menu' && app.screen === 'settings'">
+      <section class="panel settings-panel">
+        <div class="panel-kicker">Flight configuration</div>
+        <h1>CONTROL <em>MAP.</em></h1>
+        <p class="panel-copy">Choose a keyboard layout or select a control and press the key you want to bind.</p>
+        <div class="sound-setting"><span>PROCEDURAL SOUND</span><button type="button" ng-click="app.toggleSound()" ng-bind="app.soundEnabled ? 'SOUND ON' : 'SOUND OFF'"></button></div>
+        <div class="preset-row"><button id="qwertyPreset" class="action-button secondary-button" type="button">QWERTY</button><button id="azertyPreset" class="action-button secondary-button" type="button">AZERTY</button></div>
+        <div id="bindingGrid" class="binding-grid"></div>
+        <button id="closeSettings" class="action-button" type="button" ng-click="app.closeSettings()">BACK TO COMMAND</button>
+      </section>
+    </div>
+    <div id="gameOver" class="overlay" ng-show="app.phase === 'gameover'">
+      <section class="panel result-panel">
+        <div class="panel-kicker">Signal lost / pilot terminated</div>
+        <h1>HULL <em>BREACH.</em></h1>
+        <p id="deathResult" class="panel-copy" ng-bind="app.deathResult">Your vessel has been overwhelmed. The outer rim remains hostile. Refit and try again.</p>
+        <button id="retryFromDeath" class="action-button" ng-click="app.returnToCommand()">RETURN TO COMMAND</button>
+      </section>
+    </div>
+    <div id="victory" class="overlay" ng-show="app.phase === 'victory'">
+      <section class="panel result-panel">
+        <div class="panel-kicker">Sector secured / operation complete</div>
+        <h1>RIM <em>STABLE.</em></h1>
+        <p id="victoryResult" class="panel-copy" ng-bind="app.victoryResult">All hostile waves eliminated. Your signal is the only one left in this sector.</p>
+        <button id="retryFromVictory" class="action-button" ng-click="app.returnToCommand()">RETURN TO COMMAND</button>
+      </section>
+    </div>
+    <section class="dev-panel" ng-if="app.devEnabled && app.devPanelOpen">
+      <strong>DEVELOPER OVERRIDE</strong>
+      <label>ADD CREDITS <input type="number" min="0" max="100000" ng-model="app.cheatCredits" value="1000"></label>
+      <label><input type="checkbox" ng-model="app.cheatUnlockAll"> UNLOCK ALL SHIPS</label>
+      <button type="button" ng-click="app.applyCheat()">APPLY CHEAT</button>
+      <small>CTRL + SHIFT + D TO CLOSE</small>
+    </section>
+    <div id="toast" class="toast hidden" role="status"></div>
+  </main>
+  <script src="vendor/angular.min.js"></script>
+  <script src="renderer.js"></script>
+  <script src="ship-model.js"></script>
+  <script src="audio.js"></script>
+  <script src="client.js"></script>
+  <script src="angular-app.js"></script>
+</body>
+</html>
+

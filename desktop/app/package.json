@@ -1,0 +1,12 @@
+{
+  "name": "astrogue-desktop",
+  "version": "1.4.1",
+  "private": true,
+  "main": "main.cjs",
+  "author": "Astrogue contributors",
+  "devDependencies": {
+    "electron": "^45.7.0"
+  },
+  "description": "Astrogue desktop game shell",
+  "desktopName": "Astrogue"
+}

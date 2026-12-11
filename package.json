@@ -1,0 +1,123 @@
+{
+  "name": "astrogue",
+  "version": "1.4.1",
+  "description": "Space shooter roguelike with Lua-authoritative simulation, Bun, AngularJS and Electron",
+  "main": "desktop/app/main.cjs",
+  "scripts": {
+    "start": "bun bridge.js",
+    "dev": "bun --watch bridge.js",
+    "test": "bun test && lua tests/skill-service.test.lua && lua tests/gameplay.test.lua && lua tests/save-shop.test.lua",
+    "desktop": "electron desktop/main.cjs",
+    "desktop:dev": "bun run desktop",
+    "desktop:pack": "electron-builder --dir",
+    "desktop:appimage": "electron-builder --linux AppImage",
+    "dev:cheats": "ASTROGUE_DEV=1 bun run start",
+    "clean:modules": "bun scripts/clean.mjs",
+    "showcase": "node showcase/capture.mjs",
+    "showcase:list": "node showcase/capture.mjs --list",
+    "db:setup": "sudo mariadb < database/schema.sql"
+  },
+  "engines": {
+    "bun": ">=1.2.0"
+  },
+  "keywords": [
+    "roguelike",
+    "space-shooter",
+    "lua",
+    "canvas",
+    "websocket"
+  ],
+  "license": "ISC",
+  "dependencies": {
+    "angular": "1.8.3",
+    "mariadb": "^3.5.5",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.astrogue.game",
+    "productName": "Astrogue",
+    "linux": {
+      "target": [
+        "AppImage",
+        "dir"
+      ],
+      "category": "Game",
+      "syncDesktopName": true
+    },
+    "asar": false,
+    "extraResources": [
+      {
+        "from": "desktop/app/package.json",
+        "to": "app/package.json"
+      },
+      {
+        "from": "bridge.js",
+        "to": "game/bridge.js"
+      },
+      {
+        "from": "client",
+        "to": "game/client"
+      },
+      {
+        "from": "worker",
+        "to": "game/worker"
+      },
+      {
+        "from": "package.json",
+        "to": "game/package.json"
+      },
+      {
+        "from": "bun.lock",
+        "to": "game/bun.lock"
+      },
+      {
+        "from": "node_modules/ws",
+        "to": "game/node_modules/ws"
+      },
+      {
+        "from": "node_modules/mariadb",
+        "to": "game/node_modules/mariadb"
+      },
+      {
+        "from": "database/schema.sql",
+        "to": "game/database/schema.sql"
+      },
+      {
+        "from": "showcase/output",
+        "to": "game/showcase",
+        "filter": [
+          "**/*.mp4"
+        ]
+      },
+      {
+        "from": "node_modules/denque",
+        "to": "game/node_modules/denque"
+      },
+      {
+        "from": "node_modules/iconv-lite",
+        "to": "game/node_modules/iconv-lite"
+      },
+      {
+        "from": "node_modules/lru-cache",
+        "to": "game/node_modules/lru-cache"
+      },
+      {
+        "from": "node_modules/safer-buffer",
+        "to": "game/node_modules/safer-buffer"
+      },
+      {
+        "from": ".env.example",
+        "to": "game/.env.example"
+      }
+    ],
+    "directories": {
+      "app": "desktop/app"
+    }
+  },
+  "author": "Astrogue contributors",
+  "desktopName": "Astrogue"
+}
