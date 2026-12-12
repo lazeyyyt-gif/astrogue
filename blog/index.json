@@ -1,0 +1,10 @@
+{
+  "posts": [
+    {
+      "title": "Test",
+      "icon": "⚔️",
+      "date": "2026-12-12",
+      "path": "blog/posts/test.md"
+    }
+  ]
+}
