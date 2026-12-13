@@ -1,5 +1,6 @@
 local Player = require("Player")
 local PlayerClasses = require("PlayerClasses")
+local GameBalance = require("GameBalance")
 
 local PlayerService = {
   name = "PlayerService",
@@ -83,6 +84,40 @@ function PlayerService:startPrismUltimate(player, InputService, SimulationServic
   SimulationService:addFx({kind = "prismFocus", x = player.x, y = player.y, radius = 150, color = "#c18aff", life = 0.8})
 end
 
+function PlayerService:startPrismChain(player, InputService)
+  if player.classDef.name ~= "Prism" or player.prismChainCooldown > 0 or player.prismChainBeam then return end
+  local dx = InputService.mouseX - player.x
+  local dy = InputService.mouseY - player.y
+  local angle = math.atan(dy, dx)
+  player.prismChainBeam = {
+    x = InputService.mouseX,
+    y = InputService.mouseY,
+    angle = angle,
+    elapsed = 0,
+    duration = 0.45,
+    segments = nil,
+    bounceCount = 0,
+  }
+  player.prismChainCooldown = 10
+end
+
+function PlayerService:startPrismSurge(player)
+  if player.classDef.name ~= "Prism" or player.prismSurgeCooldown > 0 or player.prismSurgeBeam then return end
+  player.prismSurgeBeam = {
+    angle = player.angle,
+    elapsed = 0,
+    duration = 5,
+    length = 2500,
+    radius = 12,
+  }
+  player.prismSurgeCooldown = 1.5
+end
+
+function PlayerService:togglePrismGodMode(player)
+  if player.classDef.name ~= "Prism" then return end
+  player.prismGodMode = not player.prismGodMode
+end
+
 function PlayerService:updatePlayer(player, dt)
   local InputService = self.factory.get("InputService")
   local SceneService = self.factory.get("SceneService")
@@ -97,6 +132,12 @@ function PlayerService:updatePlayer(player, dt)
       self:startDash(player, InputService, SceneService)
     elseif events[i] == "prismUltimate" then
       self:startPrismUltimate(player, InputService, SimulationService)
+    elseif events[i] == "prismChain" then
+      self:startPrismChain(player, InputService)
+    elseif events[i] == "prismSurge" then
+      self:startPrismSurge(player)
+    elseif events[i] == "prismGodMode" then
+      self:togglePrismGodMode(player)
     end
   end
 
@@ -104,10 +145,15 @@ function PlayerService:updatePlayer(player, dt)
   local dy = InputService.mouseY - player.y
   if dx * dx + dy * dy > 900 then player.angle = math.atan(dy, dx) end
 
+  if player.skills.regeneration > 0 and player.hp > 0 then
+    player.hp = math.min(player.maxHp, player.hp + GameBalance.skills.regenerationPerSecond * player.skills.regeneration * dt)
+  end
   player.invuln = math.max(0, player.invuln - dt)
   player.hurtFlash = math.max(0, player.hurtFlash - dt)
   player.dashCd = math.max(0, player.dashCd - dt)
   player.prismCooldown = math.max(0, player.prismCooldown - dt)
+  player.prismChainCooldown = math.max(0, player.prismChainCooldown - dt)
+  player.prismSurgeCooldown = math.max(0, player.prismSurgeCooldown - dt)
   player.meleeTimer = math.max(0, player.meleeTimer - dt)
   player.meleeActive = math.max(0, player.meleeActive - dt)
   player.shieldCooldown = math.max(0, player.shieldCooldown - dt)
@@ -133,7 +179,7 @@ function PlayerService:updatePlayer(player, dt)
       targetVy = (moveY / length) * player:movementSpeed()
     end
   end
-  local response = player.dashing and 26 or 13
+  local response = player.dashing and GameBalance.player.dashResponse or GameBalance.player.movementResponse
   local blend = 1 - math.exp(-response * dt)
   player.vx = player.vx + (targetVx - player.vx) * blend
   player.vy = player.vy + (targetVy - player.vy) * blend
@@ -147,8 +193,8 @@ function PlayerService:updatePlayer(player, dt)
 
   if player.classDef.name == "Rapier" then
     if player.shootOn and player.meleeTimer <= 0 then
-      player.meleeTimer = 0.48
-      player.meleeActive = 0.34
+      player.meleeTimer = GameBalance.player.meleeCooldownSeconds
+      player.meleeActive = GameBalance.player.meleeActiveSeconds
       player.meleeProgress = 0
       player.meleeStartAngle = player.angle - player:meleeArc() * 0.5
       player.meleeAngle = player.meleeStartAngle
@@ -156,9 +202,9 @@ function PlayerService:updatePlayer(player, dt)
     end
     if player.meleeActive > 0 then
       local previousAngle = player.meleeAngle
-      player.meleeProgress = math.min(1, player.meleeProgress + dt / 0.34)
+      player.meleeProgress = math.min(1, player.meleeProgress + dt / GameBalance.player.meleeActiveSeconds)
       local targetAngle = player.meleeStartAngle + player:meleeArc() * player.meleeProgress
-      local blend = 1 - math.exp(-24 * dt)
+      local blend = 1 - math.exp(-GameBalance.player.meleeSweepResponse * dt)
       player.meleeAngle = player.meleeAngle + (targetAngle - player.meleeAngle) * blend
       if player.meleeProgress >= 1 then player.meleeAngle = targetAngle end
       CombatService:performMelee(player, previousAngle, player.meleeAngle)
@@ -184,6 +230,12 @@ function PlayerService:updatePlayer(player, dt)
   if player.prismBeam then
     CombatService:updatePrismBeam(player, dt)
   end
+  if player.prismChainBeam then
+    CombatService:updatePrismChainBeam(player, dt)
+  end
+  if player.prismSurgeBeam then
+    CombatService:updatePrismSurgeBeam(player, dt)
+  end
 
   player.bladeAngle = (player.bladeAngle + player:bladeSpeed() * dt) % 6.28318
 end
@@ -193,7 +245,7 @@ function PlayerService:bladePositions(player)
   local positions = {}
   for i = 1, count do
     local angle = player.bladeAngle + ((i - 1) / count) * 6.28318
-    positions[#positions + 1] = {x = player.x + math.cos(angle) * 72, y = player.y + math.sin(angle) * 72}
+    positions[#positions + 1] = {x = player.x + math.cos(angle) * GameBalance.player.bladeOrbitRadius, y = player.y + math.sin(angle) * GameBalance.player.bladeOrbitRadius}
   end
   return positions
 end
@@ -206,12 +258,12 @@ function PlayerService:damagePlayer(player, amount)
     local absorbed = math.min(player.shieldValue, remaining)
     player.shieldValue = player.shieldValue - absorbed
     remaining = remaining - absorbed
-    if player.shieldValue <= 0 then player.shieldCooldown = 5 end
+    if player.shieldValue <= 0 then player.shieldCooldown = GameBalance.player.shieldRechargeSeconds end
   end
   if remaining > 0 then
     player.hp = player.hp - remaining
-    player.invuln = 0.6
-    player.hurtFlash = 0.25
+    player.invuln = GameBalance.player.invulnerabilitySeconds
+    player.hurtFlash = GameBalance.player.hurtFlashSeconds
   end
   local SimulationService = self.factory.get("SimulationService")
   SimulationService:addFx({kind = "hit", x = player.x, y = player.y, radius = 24, color = "#ff5252", life = 0.3})
@@ -240,6 +292,23 @@ function PlayerService:buildSnapshot(player)
       progress = player.prismBeam.elapsed / (player.prismBeam.duration + 0.8),
       radius = (30 + player.skills.prismFocus * 8) * (0.6 + (player.prismBeam.heat or 0) * 0.8),
       heat = player.prismBeam.heat or 0,
+    }
+  end
+  local chainBeam = nil
+  if player.prismChainBeam then
+    chainBeam = {
+      segments = player.prismChainBeam.segments or {},
+      progress = player.prismChainBeam.elapsed / player.prismChainBeam.duration,
+      bounceCount = player.prismChainBeam.bounceCount or 0,
+    }
+  end
+  local surgeBeam = nil
+  if player.prismSurgeBeam then
+    surgeBeam = {
+      angle = player.prismSurgeBeam.angle,
+      length = player.prismSurgeBeam.length,
+      radius = player.prismSurgeBeam.radius,
+      progress = player.prismSurgeBeam.elapsed / player.prismSurgeBeam.duration,
     }
   end
   return {
@@ -276,6 +345,11 @@ function PlayerService:buildSnapshot(player)
     prismBeam = beam,
     prismCooldown = player.prismCooldown,
     prismUnlocked = player.skills.prismCore > 0,
+    prismChainBeam = chainBeam,
+    prismChainCooldown = player.prismChainCooldown,
+    prismSurgeBeam = surgeBeam,
+    prismSurgeCooldown = player.prismSurgeCooldown,
+    prismGodMode = player.prismGodMode,
   }
 end
 

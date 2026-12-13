@@ -40,9 +40,9 @@ const elements = {
 };
 
 const classes = [
-  { id: 1, name: 'Casual', color: '#70b7ff', desc: 'A dependable frame with balanced systems.', stats: '100 HP · BALANCED' },
+  { id: 1, name: 'Casual', color: '#4d9fff', desc: 'A dependable frame with balanced systems.', stats: '100 HP · BALANCED' },
   { id: 2, name: 'Assassin', color: '#d46bff', desc: 'Fast movement, high damage and an evasive dash.', stats: '70 HP · HIGH DAMAGE' },
-  { id: 3, name: 'Tank', color: '#6de0ad', desc: 'Heavy hull, slow systems and a starting shield.', stats: '150 HP · SHIELDED' },
+  { id: 3, name: 'Tank', color: '#64d99b', desc: 'Heavy hull, slow systems and a starting shield.', stats: '150 HP · SHIELDED' },
   { id: 4, name: 'Rapier', color: '#ffca70', desc: 'Melee-only duelist with a sweeping energy blade.', stats: '80 HP · MELEE' },
   { id: 5, name: 'Prism', color: '#c18aff', desc: 'Fragile spectrum craft with a devastating beam.', stats: '40 HP · PRISM BEAM [E]' }
 ];
@@ -64,9 +64,9 @@ let lastUiPhase = null;
 let lastCardsKey = '';
 let pickPending = false;
 let bindingCapture = null;
-const qwertyBindings = { up: 'w', down: 's', left: 'a', right: 'd', fire: 'f', dash: ' ', ultimate: 'e' };
-const azertyBindings = { up: 'z', down: 's', left: 'q', right: 'd', fire: 'f', dash: ' ', ultimate: 'e' };
-const bindingLabels = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', fire: 'Auto fire', dash: 'Dash', ultimate: 'Prism ultimate' };
+const qwertyBindings = { up: 'w', down: 's', left: 'a', right: 'd', fire: 'f', dash: ' ', ultimate: 'e', prismChain: 'q', prismSurge: 'r', prismGodMode: 'g' };
+const azertyBindings = { up: 'z', down: 's', left: 'q', right: 'd', fire: 'f', dash: ' ', ultimate: 'e', prismChain: 'a', prismSurge: 'r', prismGodMode: 'g' };
+const bindingLabels = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', fire: 'Auto fire', dash: 'Dash', ultimate: 'Prism spectrum', prismChain: 'Prism chain beam', prismSurge: 'Prism surge laser', prismGodMode: 'Prism god mode' };
 let keybinds = (() => { try { return { ...qwertyBindings, ...JSON.parse(localStorage.getItem('astrogue-keybinds') || '{}') }; } catch { return { ...qwertyBindings }; } })();
 
 function setConnection(online, label) {
@@ -121,6 +121,10 @@ function connectWebSocket() {
     } else if (msg.t === 'status') {
       const ready = msg.worker === 'ready';
       workerReady = ready;
+      if (msg.database && msg.database !== databaseMode) {
+        databaseMode = msg.database;
+        if (ready) showToast(databaseMode === 'mariadb' ? 'DATABASE LINK ESTABLISHED' : 'DATABASE OFFLINE — LOCAL SAVES ACTIVE');
+      }
       window.astrogueDevMode = msg.devMode === true;
       window.dispatchEvent(new CustomEvent('astrogue:devMode', { detail: window.astrogueDevMode }));
       setConnection(ready, ready ? 'LINK ESTABLISHED' : 'WORKER ' + String(msg.worker || 'STARTING').toUpperCase());
@@ -214,6 +218,7 @@ function purchaseShip(classId) {
 
 window.astrogueStartRun = startClassRun;
 window.astrogueSaveRun = slot => sendMessage({ t: 'saveRequest', slot });
+window.astrogueResumeRun = () => sendMessage({ t: 'resume' });
 window.astrogueLoadSave = data => sendMessage({ t: 'loadSave', data });
 window.astrogueDeleteSave = slot => sendMessage({ t: 'deleteSave', slot });
 window.astrogueBuySkill = (classId, skillId) => sendMessage({ t: 'buySkill', classId, skillId });
@@ -283,7 +288,7 @@ function updateUI() {
   window.astrogueSnapshot = currentSnapshot;
   window.dispatchEvent(new CustomEvent('astrogue:snapshot', { detail: currentSnapshot }));
   if (phase !== lastUiPhase) {
-    if (phase !== 'menu') hideAllOverlays();
+    if (phase === 'playing' || phase === 'cards' || phase === 'paused' || phase === 'dying') hideAllOverlays();
     lastUiPhase = phase;
   }
   if (phase !== 'cards') pickPending = false;
@@ -327,7 +332,10 @@ function updateControlHints() {
     move: moveKeys,
     fire: displayKey(keybinds.fire),
     dash: displayKey(keybinds.dash),
-    ultimate: displayKey(keybinds.ultimate)
+    ultimate: displayKey(keybinds.ultimate),
+    prismChain: displayKey(keybinds.prismChain),
+    prismSurge: displayKey(keybinds.prismSurge),
+    prismGodMode: displayKey(keybinds.prismGodMode)
   };
   window.dispatchEvent(new CustomEvent('astrogue:keybinds', { detail: window.astrogueKeyHints }));
 }
@@ -363,6 +371,12 @@ function applyPreset(preset) {
 
 function setKey(event, pressed) {
   const key = normalizeKey(event.key);
+  if (pressed && !event.repeat && event.code === 'Tab' && !bindingCapture && currentSnapshot.phase !== 'cards' && currentSnapshot.phase !== 'menu' && currentSnapshot.phase !== 'gameover' && currentSnapshot.phase !== 'victory') {
+    event.preventDefault();
+    if (currentSnapshot.phase === 'paused') sendMessage({ t: 'resume' });
+    else if (currentSnapshot.phase === 'playing') sendMessage({ t: 'pause' });
+    return;
+  }
   if (pressed && bindingCapture) {
     event.preventDefault();
     keybinds[bindingCapture] = key;
@@ -384,6 +398,9 @@ function setKey(event, pressed) {
     sendMessage({ t: 'key', k: 'space' });
   }
   if (pressed && !event.repeat && key === keybinds.ultimate) sendMessage({ t: 'key', k: 'e' });
+  if (pressed && !event.repeat && key === keybinds.prismChain) sendMessage({ t: 'key', k: 'q' });
+  if (pressed && !event.repeat && key === keybinds.prismSurge) sendMessage({ t: 'key', k: 'r' });
+  if (pressed && !event.repeat && key === keybinds.prismGodMode) sendMessage({ t: 'key', k: 'g' });
 }
 
 window.addEventListener('keydown', event => {
@@ -397,13 +414,13 @@ window.addEventListener('keyup', event => setKey(event, false));
 window.astrogueOpenSettings = function () { renderBindings(); };
 window.astrogueCloseSettings = function () { bindingCapture = null; };
 window.astrogueReturnToCommand = function () {
-  sendMessage({ t: 'menu' });
-  currentSnapshot.phase = 'menu';
+  currentSnapshot = { ...currentSnapshot, phase: 'menu', player: null, enemies: [], projectiles: [], orbs: [], chests: [], fx: [], acidPuddles: [], cards: [] };
   lastUiPhase = 'menu';
   window.astrogueScreen = 'main';
   window.dispatchEvent(new CustomEvent('astrogue:screen', { detail: 'main' }));
   window.astrogueSnapshot = currentSnapshot;
   window.dispatchEvent(new CustomEvent('astrogue:snapshot', { detail: currentSnapshot }));
+  sendMessage({ t: 'menu' });
 };
 document.getElementById('qwertyPreset').addEventListener('click', () => applyPreset('qwerty'));
 document.getElementById('azertyPreset').addEventListener('click', () => applyPreset('azerty'));

@@ -7,6 +7,7 @@ function Enemy.new(id, enemyType, x, y, def)
   setmetatable(self, Enemy)
   self.kind = "enemy"
   self.type = enemyType
+  self.shape = def.shape or "triangle"
   self.maxHp = def.health
   self.hp = def.health
   self.speed = def.speed

@@ -28,6 +28,12 @@ function InputService:initialize()
       self.pendingEvents[#self.pendingEvents + 1] = "dash"
     elseif msg.k == "e" then
       self.pendingEvents[#self.pendingEvents + 1] = "prismUltimate"
+    elseif msg.k == "q" then
+      self.pendingEvents[#self.pendingEvents + 1] = "prismChain"
+    elseif msg.k == "r" then
+      self.pendingEvents[#self.pendingEvents + 1] = "prismSurge"
+    elseif msg.k == "g" then
+      self.pendingEvents[#self.pendingEvents + 1] = "prismGodMode"
     end
   end)
 end

@@ -90,10 +90,11 @@ function SaveService:loadSave(data)
   return true
 end
 
-function SaveService:deleteActive()
-  if self.activeSlot < 1 or self.activeSlot > 3 then return end
-  self.factory.get("MessageService"):send({t = "deleteSave", slot = self.activeSlot})
+function SaveService:deactivate()
+  -- A finished run must stop autosaving, but its last checkpoint remains in
+  -- the selected slot. Deleting it here made every death look like save loss.
   self.activeSlot = 0
+  self.autosaveTimer = 0
 end
 
 function SaveService:update(dt)

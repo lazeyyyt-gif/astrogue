@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astrogue Launcher</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar"><div class="brand">ASTROGUE <span>LAUNCHER</span></div><div class="account"><label for="accountsList">LOCAL PILOTS</label><select id="accountsList"><option value="">SELECT PILOT</option></select><input id="username" maxlength="24" placeholder="New username"><button id="saveAccount">SAVE PROFILE</button></div></header>
+<main>
+<section class="hero"><p class="eyebrow">OUTER RIM / RELEASE CONTROL</p><h1>Choose your<br><em>timeline.</em></h1><p class="muted">Every version keeps its own saves and progression for each local username.</p><div id="activeProfile" class="profile-readout">NO LOCAL PILOT SELECTED</div></section>
+<section class="section"><div class="section-heading"><div><p class="eyebrow">COMMUNITY TRANSMISSIONS</p><h2>Latest dispatches</h2></div><span class="muted">SCROLL HORIZONTALLY →</span></div><div id="blog" class="blog-row"><div class="muted">Loading transmissions…</div></div><article id="postView" class="post-view hidden"><button id="closePost" class="ghost">← BACK TO DISPATCHES</button><div id="postBody"></div></article></section>
+<section class="section"><div class="section-heading"><div><p class="eyebrow">VERSION ARCHIVE</p><h2>Release history</h2></div><button id="refresh" class="ghost">REFRESH RELEASES</button></div><div id="releases" class="release-list"><div class="muted">Loading releases from GitHub…</div></div></section>
+</main>
+<footer>ASTROGUE // LOCAL PROFILES · VERSION-ISOLATED DATA · GITHUB RELEASE ARCHIVE</footer>
+<script src="renderer.js"></script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 local Projectile = require("Projectile")
+local GameBalance = require("GameBalance")
 
 local CombatService = {
   name = "CombatService",
@@ -12,7 +13,7 @@ end
 function CombatService:firePlayerShot(player)
   local SimulationService = self.factory.get("SimulationService")
   local count = player:projectileCount()
-  local spread = 0.13
+  local spread = GameBalance.combat.playerProjectileSpread
   for i = 1, count do
     local offset = (i - (count + 1) / 2) * spread
     local angle = player.angle + offset
@@ -23,9 +24,9 @@ function CombatService:firePlayerShot(player)
       player.x + math.cos(angle) * 18,
       player.y + math.sin(angle) * 18,
       angle,
-      560,
+      GameBalance.combat.playerProjectileSpeed,
       player.classDef.damage,
-      5
+      GameBalance.combat.playerProjectileRadius
     )
     proj.bounces = player:bounces()
     SimulationService:addProjectile(proj)
@@ -34,7 +35,24 @@ end
 
 function CombatService:launchRockets(player)
   local SimulationService = self.factory.get("SimulationService")
+  local SceneService = self.factory.get("SceneService")
   local count = player:rocketCount()
+  local visibleTargets = {}
+  for i = 1, #SimulationService.enemies do
+    local enemy = SimulationService.enemies[i]
+    local screenX = enemy.x - SceneService.cameraX
+    local screenY = enemy.y - SceneService.cameraY
+    if not enemy.dead and screenX >= 0 and screenX <= SceneService.viewWidth and screenY >= 0 and screenY <= SceneService.viewHeight then
+      visibleTargets[#visibleTargets + 1] = enemy
+    end
+  end
+  if #visibleTargets == 0 then return end
+  table.sort(visibleTargets, function(a, b)
+    local adx, ady = a.x - player.x, a.y - player.y
+    local bdx, bdy = b.x - player.x, b.y - player.y
+    return adx * adx + ady * ady < bdx * bdx + bdy * bdy
+  end)
+  local damage = GameBalance.skills.rocketBaseDamage + GameBalance.skills.rocketDamagePerStack * (player.skills.rocket - 1)
   for i = 1, count do
     local angle = player.angle + math.pi + ((i - (count + 1) / 2) * 0.5)
     local proj = Projectile.new(
@@ -44,13 +62,14 @@ function CombatService:launchRockets(player)
       player.x + math.cos(angle) * 14,
       player.y + math.sin(angle) * 14,
       angle,
-      240,
-      30,
+      GameBalance.skills.rocketSpeed,
+      damage,
       7
     )
     proj.homing = true
-    proj.explodeRadius = 65
-    proj.life = 4
+    proj.targetId = visibleTargets[((i - 1) % #visibleTargets) + 1].id
+    proj.explodeRadius = GameBalance.skills.rocketExplosionRadius
+    proj.life = GameBalance.skills.rocketLifetime
     SimulationService:addProjectile(proj)
   end
 end
@@ -196,6 +215,7 @@ function CombatService:updatePrismBeam(player, dt)
   local heat = math.max(0, math.min(1, 1 - beam.timer / math.max(0.01, beam.duration)))
   beam.heat = heat
   local damage = (55 + heat * 100 + player.skills.prismFocus * 20 + player.skills.prismHeat * 12) * dt
+  if player.prismGodMode then damage = damage * 2 end
   for i = 1, #SimulationService.enemies do
     local enemy = SimulationService.enemies[i]
     if not enemy.dead then
@@ -213,6 +233,109 @@ function CombatService:updatePrismBeam(player, dt)
     end
   end
   if beam.timer <= 0 then player.prismBeam = nil end
+end
+
+function CombatService:updatePrismChainBeam(player, dt)
+  local beam = player.prismChainBeam
+  if not beam then return end
+  local SimulationService = self.factory.get("SimulationService")
+  if not beam.segments then
+    local segments = {
+      {x1 = player.x, y1 = player.y, x2 = beam.x, y2 = beam.y, bounce = 0},
+    }
+    local currentX, currentY = beam.x, beam.y
+    local direction = beam.angle
+    local used = {}
+    local bounceCount = 0
+    while true do
+      local nearest = nil
+      local nearestDistance = 700 * 700
+      for i = 1, #SimulationService.projectiles do
+        local projectile = SimulationService.projectiles[i]
+        if not projectile.dead and not used[projectile.id] then
+          local dx = projectile.x - currentX
+          local dy = projectile.y - currentY
+          local distanceSquared = dx * dx + dy * dy
+          if distanceSquared > 1 and distanceSquared <= nearestDistance then
+            local angle = math.atan(dy, dx)
+            local difference = (angle - direction + math.pi * 3) % (math.pi * 2) - math.pi
+            if math.abs(difference) <= math.rad(60) then
+              nearest = projectile
+              nearestDistance = distanceSquared
+            end
+          end
+        end
+      end
+      if not nearest then break end
+      nearest.dead = true
+      used[nearest.id] = true
+      bounceCount = bounceCount + 1
+      segments[#segments + 1] = {
+        x1 = currentX,
+        y1 = currentY,
+        x2 = nearest.x,
+        y2 = nearest.y,
+        bounce = bounceCount,
+      }
+      direction = math.atan(nearest.y - currentY, nearest.x - currentX)
+      currentX, currentY = nearest.x, nearest.y
+    end
+    beam.segments = segments
+    beam.bounceCount = bounceCount
+  end
+
+  beam.elapsed = beam.elapsed + dt
+  for i = 1, #beam.segments do
+    local segment = beam.segments[i]
+    local dx = segment.x2 - segment.x1
+    local dy = segment.y2 - segment.y1
+    local lengthSquared = dx * dx + dy * dy
+    local damage = 34 * (1 + segment.bounce * 0.5) * dt
+    for j = 1, #SimulationService.enemies do
+      local enemy = SimulationService.enemies[j]
+      if not enemy.dead then
+        local ex = enemy.x - segment.x1
+        local ey = enemy.y - segment.y1
+        local projection = 0
+        if lengthSquared > 0 then
+          projection = math.max(0, math.min(1, (ex * dx + ey * dy) / lengthSquared))
+        end
+        local closestX = segment.x1 + dx * projection
+        local closestY = segment.y1 + dy * projection
+        local distanceX = enemy.x - closestX
+        local distanceY = enemy.y - closestY
+        if distanceX * distanceX + distanceY * distanceY <= (14 + enemy.radius) ^ 2 then
+          self:damageEnemy(enemy, damage, "#75ffe1")
+        end
+      end
+    end
+  end
+  if beam.elapsed >= beam.duration then player.prismChainBeam = nil end
+end
+
+function CombatService:updatePrismSurgeBeam(player, dt)
+  local beam = player.prismSurgeBeam
+  if not beam then return end
+  beam.elapsed = beam.elapsed + dt
+  local SimulationService = self.factory.get("SimulationService")
+  local dx = math.cos(beam.angle)
+  local dy = math.sin(beam.angle)
+  local damage = (55 + player.skills.prismFocus * 20 + player.skills.prismHeat * 12) / 2.5 * dt
+  for i = 1, #SimulationService.enemies do
+    local enemy = SimulationService.enemies[i]
+    if not enemy.dead then
+      local ex = enemy.x - player.x
+      local ey = enemy.y - player.y
+      local projection = ex * dx + ey * dy
+      if projection >= 0 and projection <= beam.length then
+        local perpendicular = math.abs(ex * dy - ey * dx)
+        if perpendicular <= beam.radius + enemy.radius then
+          self:damageEnemy(enemy, damage, "#b8a0ff")
+        end
+      end
+    end
+  end
+  if beam.elapsed >= beam.duration then player.prismSurgeBeam = nil end
 end
 
 function CombatService:spawnEnemyBall(enemy, player)
@@ -254,8 +377,12 @@ function CombatService:explodeRocket(proj)
     if not enemy.dead then
       local dx = enemy.x - proj.x
       local dy = enemy.y - proj.y
-      if dx * dx + dy * dy <= (proj.explodeRadius + enemy.radius) ^ 2 then
-        self:damageEnemy(enemy, proj.damage, "#ffa33c")
+      local SceneService = self.factory.get("SceneService")
+      local screenX = enemy.x - SceneService.cameraX
+      local screenY = enemy.y - SceneService.cameraY
+      local visible = screenX >= 0 and screenX <= SceneService.viewWidth and screenY >= 0 and screenY <= SceneService.viewHeight
+      if visible and dx * dx + dy * dy <= (proj.explodeRadius + enemy.radius) ^ 2 then
+        self:damageEnemy(enemy, proj.damage, GameBalance.combat.rocketDamageColor)
       end
     end
   end
@@ -267,30 +394,29 @@ function CombatService:updateProjectile(proj, dt, player)
   local SimulationService = self.factory.get("SimulationService")
 
   if proj.homing then
-    local best = nil
-    local bestDist = math.huge
-    local enemies = SimulationService.enemies
-    for i = 1, #enemies do
-      local enemy = enemies[i]
-      if not enemy.dead then
-        local dx = enemy.x - proj.x
-        local dy = enemy.y - proj.y
-        local d2 = dx * dx + dy * dy
-        if d2 < bestDist then
-          bestDist = d2
-          best = enemy
+    local targetEnemy = nil
+    for i = 1, #SimulationService.enemies do
+      local enemy = SimulationService.enemies[i]
+      if enemy.id == proj.targetId and not enemy.dead then
+        local screenX = enemy.x - SceneService.cameraX
+        local screenY = enemy.y - SceneService.cameraY
+        if screenX >= 0 and screenX <= SceneService.viewWidth and screenY >= 0 and screenY <= SceneService.viewHeight then
+          targetEnemy = enemy
         end
+        break
       end
     end
-    if best then
+    if targetEnemy then
       local current = math.atan(proj.vy, proj.vx)
-      local target = math.atan(best.y - proj.y, best.x - proj.x)
+      local target = math.atan(targetEnemy.y - proj.y, targetEnemy.x - proj.x)
       local diff = (target - current + math.pi * 3) % (math.pi * 2) - math.pi
-      local turn = math.max(-4.5 * dt, math.min(4.5 * dt, diff))
-      local speed = math.min(720, math.sqrt(proj.vx * proj.vx + proj.vy * proj.vy) + 500 * dt)
+      local turn = math.max(-GameBalance.skills.rocketTurnRate * dt, math.min(GameBalance.skills.rocketTurnRate * dt, diff))
+      local speed = math.min(GameBalance.skills.rocketMaximumSpeed, math.sqrt(proj.vx * proj.vx + proj.vy * proj.vy) + GameBalance.skills.rocketAcceleration * dt)
       local newAngle = current + turn
       proj.vx = math.cos(newAngle) * speed
       proj.vy = math.sin(newAngle) * speed
+    else
+      proj.homing = false
     end
   end
 
@@ -390,7 +516,7 @@ function CombatService:handleCollisions(player, dt)
         if enemy.dead then break end
         local bdx = enemy.x - blades[b].x
         local bdy = enemy.y - blades[b].y
-        local br = enemy.radius + 14
+        local br = enemy.radius + GameBalance.player.bladeContactRadius
         if bdx * bdx + bdy * bdy <= br * br and enemy.bladeCd <= 0 then
           enemy.bladeCd = 0.4
           self:damageEnemy(enemy, player:bladeDamage(), "#3ce8d5")

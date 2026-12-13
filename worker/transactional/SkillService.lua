@@ -1,3 +1,5 @@
+local GameBalance = require("GameBalance")
+
 local SkillService = {
   name = "SkillService",
   initialized = false,
@@ -19,6 +21,8 @@ function SkillService:initialize()
     dashShredder = {name = "Dash Shredder", short = "Dashes damage enemies and prevent collision damage.", long = "Deals 25 damage per stack when dashing through enemies.", max = 5},
     ricochet = {name = "Ricochet", short = "Adds one projectile bounce.", long = "Player projectiles gain another arena-wall bounce.", max = 4},
     repair = {name = "Repair", short = "Restores 40 hull health.", long = "Nanites restore up to 40 points of hull integrity.", max = 99},
+    vampire = {name = "Vampire", short = "Restore 0.25 HP for every kill per stack.", long = "Each stack restores another 0.25 hull health whenever an enemy is destroyed.", max = 10},
+    regeneration = {name = "Regeneration", short = "Regenerate 0.4 HP per second per stack.", long = "Nanites continuously restore 0.4 hull health per second for every stack.", max = 10},
     shield = {name = "Shield Matrix", short = "Adds 20 points of rechargeable shielding.", long = "Absorbs incoming damage before hull integrity is affected. Tank starts with one matrix.", max = 5},
     wideSweep = {name = "Wide Sweep", short = "Widens the Rapier arc by 60 degrees.", long = "Expands the melee sweep up to a full 360-degree circle.", max = 4, class = "Rapier"},
     longReach = {name = "Long Reach", short = "Increases Rapier blade range by 25%.", long = "Extends the Rapier's melee reach by 25% per stack.", max = 4, class = "Rapier"},

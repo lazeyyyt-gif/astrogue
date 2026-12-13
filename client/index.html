@@ -30,15 +30,18 @@
         <div class="stat-row"><span>Auto-fire</span><strong id="fireState" ng-bind="app.fireState" ng-style="{color: app.fireColor}">OFF [F]</strong></div>
         <div class="stat-row"><span>Dash drive</span><strong id="dashState" ng-bind="app.dashState" ng-style="{color: app.dashColor}">READY [SPACE]</strong></div>
         <div class="stat-row" id="ultimateRow" ng-show="app.isPrism"><span>Spectrum core</span><strong id="ultimateState" ng-bind="app.ultimateState">LOCKED [E]</strong></div>
+        <div class="stat-row" ng-show="app.isPrism"><span>Chain beam</span><strong ng-bind="app.prismChainState">READY [Q]</strong></div>
+        <div class="stat-row" ng-show="app.isPrism"><span>Surge laser</span><strong ng-bind="app.prismSurgeState">READY [R]</strong></div>
+        <div class="stat-row" ng-show="app.isPrism"><span>God mode</span><strong ng-bind="app.prismGodModeState">OFF [G]</strong></div>
       </div>
     </section>
     <aside id="wavePanel" class="wave-panel" ng-show="app.phase !== 'menu'">
       <div class="eyebrow">Threat index</div>
-      <div class="wave-number" id="waveNumber"><span ng-bind="app.waveNumber">01</span><span ng-bind="' / ' + app.totalWaves"> / 10</span></div>
+      <div class="wave-number" id="waveNumber"><span ng-bind="app.waveNumber">01</span><span ng-bind="' / ' + app.totalWaves"> / 15</span></div>
       <div class="wave-state" id="waveState" ng-bind="app.waveState">HOSTILES INBOUND</div><div class="score-readout">RUN SCORE <strong id="scoreValue" ng-bind="app.scoreText">000000</strong></div>
     </aside>
     <footer class="bottom-bar">
-      <div class="control-hints"><button class="hud-save-button" type="button" ng-show="app.phase === 'playing'" ng-click="app.saveRun()">SAVE RUN</button><span class="hint"><kbd id="moveHint" ng-bind="app.moveHint">W A S D</kbd> MOVE</span><span class="hint"><kbd>MOUSE</kbd> AIM</span><span class="hint"><kbd id="fireHint" ng-bind="app.fireHint">F</kbd> FIRE</span><span class="hint"><kbd id="dashHint" ng-bind="app.dashHint">SPACE</kbd> DASH</span><span id="ultimateHint" class="hint" ng-show="app.isPrism"><kbd id="ultimateKeyHint" ng-bind="app.ultimateKeyHint">E</kbd> SPECTRUM</span></div>
+      <div class="control-hints"><button class="hud-save-button" type="button" ng-show="app.phase === 'playing'" ng-click="app.saveRun()">SAVE RUN</button><span class="hint"><kbd id="moveHint" ng-bind="app.moveHint">W A S D</kbd> MOVE</span><span class="hint"><kbd>MOUSE</kbd> AIM</span><span class="hint"><kbd id="fireHint" ng-bind="app.fireHint">F</kbd> FIRE</span><span class="hint"><kbd id="dashHint" ng-bind="app.dashHint">SPACE</kbd> DASH</span><span id="ultimateHint" class="hint" ng-show="app.isPrism"><kbd id="ultimateKeyHint" ng-bind="app.ultimateKeyHint">E</kbd> SPECTRUM</span><span class="hint" ng-show="app.isPrism"><kbd ng-bind="app.prismChainHint">Q</kbd> CHAIN</span><span class="hint" ng-show="app.isPrism"><kbd ng-bind="app.prismSurgeHint">R</kbd> SURGE</span><span class="hint" ng-show="app.isPrism"><kbd ng-bind="app.prismGodModeHint">G</kbd> GOD MODE</span></div>
       <div class="bottom-status">FLIGHT SYSTEMS // <span id="fpsValue" ng-bind="app.fpsText">-- FPS</span></div>
     </footer>
     <div id="titleScreen" class="overlay title-screen" ng-show="app.phase === 'menu' && app.screen === 'title'">
@@ -54,7 +57,7 @@
       <section class="panel main-menu-panel">
         <div class="panel-kicker">Outer rim / command interface</div>
         <h1>AST<span class="rogue-flesh">ROGUE</span></h1>
-        <p class="panel-copy">A living sector. Ten hostile waves. Two ancient bosses. One vessel left to pilot.</p>
+        <p class="panel-copy">A living sector. Fifteen hostile waves. Two ancient bosses. One vessel left to pilot.</p>
         <div class="main-menu-actions">
           <button id="openHangar" class="action-button" type="button" ng-click="app.openHangar()">OPEN HANGAR</button>
           <button id="openSaves" class="action-button secondary-button" type="button" ng-click="app.openSaves()">RUN SLOTS</button>
@@ -76,7 +79,7 @@
         </div>
         <div id="classGrid" class="class-grid" ng-cloak>
           <article class="class-card" ng-repeat="ship in app.ships track by ship.id" ng-attr-style="--ship-color: {{ship.color}}">
-            <div class="ship-preview" ng-class="'ship-' + ship.shape"><canvas width="220" height="130" data-ship-model ng-attr-data-model="{{ship.shape}}"></canvas></div>
+            <div class="ship-preview" ng-class="'ship-' + ship.shape"><canvas width="220" height="130" data-ship-model ng-attr-data-model="{{ship.shape}}" ng-attr-data-color="{{ship.color}}"></canvas></div>
             <strong ng-bind="ship.name"></strong>
             <span ng-bind="ship.desc"></span>
             <small ng-bind="ship.stats"></small>
@@ -139,6 +142,18 @@
         <div class="preset-row"><button id="qwertyPreset" class="action-button secondary-button" type="button">QWERTY</button><button id="azertyPreset" class="action-button secondary-button" type="button">AZERTY</button></div>
         <div id="bindingGrid" class="binding-grid"></div>
         <button id="closeSettings" class="action-button" type="button" ng-click="app.closeSettings()">BACK TO COMMAND</button>
+      </section>
+    </div>
+    <div id="pauseMenu" class="overlay pause-overlay" ng-show="app.phase === 'paused'">
+      <section class="panel pause-panel">
+        <div class="panel-kicker">Flight suspended / pilot controls</div>
+        <h1>RUN <em>PAUSED.</em></h1>
+        <p class="panel-copy">The sector simulation is suspended. Your run remains active.</p>
+        <div class="pause-actions">
+          <button class="action-button" type="button" ng-click="app.resumeRun()">RESUME · TAB</button>
+          <button class="action-button secondary-button" type="button" ng-click="app.pauseSave()">SAVE RUN</button>
+          <button class="action-button secondary-button" type="button" ng-click="app.quitRun()">QUIT TO COMMAND</button>
+        </div>
       </section>
     </div>
     <div id="gameOver" class="overlay" ng-show="app.phase === 'gameover'">

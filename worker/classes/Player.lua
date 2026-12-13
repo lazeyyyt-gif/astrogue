@@ -1,4 +1,5 @@
 local Entity = require("Entity")
+local GameBalance = require("GameBalance")
 local Player = setmetatable({}, {__index = Entity})
 Player.__index = Player
 
@@ -24,6 +25,8 @@ function Player.new(id, classDef)
     dashShredder = 0,
     ricochet = 0,
     repair = 0,
+    vampire = 0,
+    regeneration = 0,
     shield = classDef.name == "Tank" and 1 or 0,
     wideSweep = 0,
     longReach = 0,
@@ -57,11 +60,16 @@ function Player.new(id, classDef)
   self.prismBeam = nil
   self.prismUltimateReady = true
   self.prismCooldown = 0
+  self.prismChainBeam = nil
+  self.prismChainCooldown = 0
+  self.prismSurgeBeam = nil
+  self.prismSurgeCooldown = 0
+  self.prismGodMode = false
   return self
 end
 
 function Player:movementSpeed()
-  return 230 * self.classDef.speed * (2 ^ self.skills.swifty)
+  return GameBalance.player.baseMovementSpeed * self.classDef.speed * (2 ^ self.skills.swifty)
 end
 
 function Player:fireRate()
@@ -73,11 +81,11 @@ function Player:dashSpeed()
 end
 
 function Player:rocketCooldown()
-  return math.max(1.0, 2.5 - 0.5 * self.skills.rocket)
+  return math.max(GameBalance.skills.rocketMinimumCooldown, GameBalance.skills.rocketBaseCooldown - GameBalance.skills.rocketCooldownReduction * self.skills.rocket)
 end
 
 function Player:rocketCount()
-  return 1 + 2 * self.skills.rocket
+  return GameBalance.skills.rocketBaseCount + GameBalance.skills.rocketCountPerStack * self.skills.rocket
 end
 
 function Player:bladeCount()

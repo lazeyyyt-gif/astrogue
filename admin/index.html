@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astrogue Admin</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><div><span class="eyebrow">ASTROGUE / CONTENT MANAGEMENT</span><h1>ADMIN <em>CONSOLE.</em></h1></div><div class="status" id="status">NOT CONNECTED</div></header>
+<main>
+<section class="token-panel">
+<div><h2>GitHub publishing access</h2><p>Use a fine-grained token with Contents: Read and write access to lazeyyyt-gif/astrogue. The token is encrypted in local application storage.</p></div>
+<div class="token-row"><input id="token" type="password" placeholder="github_pat_…"><button id="saveToken">SAVE TOKEN</button><button id="loadPosts" class="secondary">LOAD POSTS</button></div>
+</section>
+<div class="workspace">
+<section class="editor">
+<div class="section-title"><span>POST EDITOR</span><span id="postState">NEW DISPATCH</span></div>
+<label>POST TITLE<input id="title" maxlength="120" placeholder="A new signal from the outer rim"></label>
+<div class="field-row"><label>ICON<select id="icon"><option>✦</option><option>🚀</option><option>🪐</option><option>⚔️</option><option>👁️</option><option>🧬</option><option>📡</option><option>🛠️</option><option>🎮</option><option>⚠️</option><option>🌌</option></select></label><button id="newPost" class="secondary">NEW POST</button></div>
+<label>MARKDOWN BODY<textarea id="markdown" rows="20" placeholder="# Headline&#10;&#10;Write the dispatch here.&#10;&#10;Embed images with ![description](https://example.com/image.png)"></textarea></label>
+<div class="editor-actions"><button id="publish">PUBLISH TO LAUNCHER</button><button id="preview" class="secondary">UPDATE PREVIEW</button></div>
+</section>
+<section class="preview-column"><div class="section-title">LIVE MARKDOWN PREVIEW</div><article id="previewBody" class="preview"><p class="muted">Your post preview appears here.</p></article><div class="section-title posts-title">PUBLISHED POSTS</div><div id="posts" class="posts-list">Load posts to edit or review published content.</div></section>
+</div>
+</main>
+<script src="renderer.js"></script>
+</body>
+</html>

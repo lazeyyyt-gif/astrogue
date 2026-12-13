@@ -1,4 +1,5 @@
 local XpOrb = require("XpOrb")
+local GameBalance = require("GameBalance")
 
 local LevelingService = {
   name = "LevelingService",
@@ -11,9 +12,9 @@ end
 
 function LevelingService:dropOrbs(enemy)
   local SimulationService = self.factory.get("SimulationService")
-  local remaining = 3
+  local remaining = GameBalance.leveling.enemyXpDrop
   while remaining > 0 do
-    local value = math.min(remaining, 3)
+    local value = math.min(remaining, GameBalance.leveling.enemyXpDrop)
     remaining = remaining - value
     SimulationService:addOrb(XpOrb.new(SimulationService:nextId(), enemy.x + (math.random() - 0.5) * 30, enemy.y + (math.random() - 0.5) * 30, value))
   end
@@ -35,9 +36,9 @@ function LevelingService:updateOrbs(player, dt)
     local dx = player.x - orb.x
     local dy = player.y - orb.y
     local dist = math.sqrt(dx * dx + dy * dy) + 1e-9
-    local magnet = orb.pullAll or dist < 140
+    local magnet = orb.pullAll or dist < GameBalance.leveling.orbMagnetRadius
     if magnet then
-      local pullSpeed = orb.pullAll and 900 or 520
+      local pullSpeed = orb.pullAll and GameBalance.leveling.orbPullAllSpeed or GameBalance.leveling.orbMagnetSpeed
       orb.x = orb.x + (dx / dist) * pullSpeed * dt
       orb.y = orb.y + (dy / dist) * pullSpeed * dt
       orb.vx = 0
@@ -45,12 +46,12 @@ function LevelingService:updateOrbs(player, dt)
     else
       orb.x = orb.x + orb.vx * dt
       orb.y = orb.y + orb.vy * dt
-      orb.vx = orb.vx * (1 - 3 * dt)
-      orb.vy = orb.vy * (1 - 3 * dt)
+      orb.vx = orb.vx * (1 - GameBalance.leveling.orbDrag * dt)
+      orb.vy = orb.vy * (1 - GameBalance.leveling.orbDrag * dt)
     end
     local collectDx = player.x - orb.x
     local collectDy = player.y - orb.y
-    if collectDx * collectDx + collectDy * collectDy < 28 * 28 then
+    if collectDx * collectDx + collectDy * collectDy < GameBalance.leveling.orbCollectRadius ^ 2 then
       orb.dead = true
       self:collectOrb(player, orb.value)
     end
@@ -65,7 +66,7 @@ function LevelingService:updateOrbs(player, dt)
       if dx * dx + dy * dy <= r * r then
         chest.opened = true
         chest.dead = true
-        SimulationService:addFx({kind = "explosion", x = chest.x, y = chest.y, radius = 60, color = "#ffe14d", life = 0.5})
+        SimulationService:addFx({kind = "explosion", x = chest.x, y = chest.y, radius = GameBalance.leveling.chestFxRadius, color = "#ffe14d", life = 0.5})
         local SkillService = self.factory.get("SkillService")
         SkillService:queueRoll()
       end
@@ -78,7 +79,7 @@ function LevelingService:collectOrb(player, value)
   while player.xp >= player.xpNext do
     player.xp = player.xp - player.xpNext
     player.level = player.level + 1
-    player.xpNext = 35 + (player.level - 1) * 20
+    player.xpNext = GameBalance.leveling.baseXpToNextLevel + (player.level - 1) * GameBalance.leveling.xpPerLevel
     local SkillService = self.factory.get("SkillService")
     SkillService:queueRoll()
     local SimulationService = self.factory.get("SimulationService")

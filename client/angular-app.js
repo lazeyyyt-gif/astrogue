@@ -31,7 +31,7 @@
     controller.ultimateState = 'LOCKED [E]';
     controller.isPrism = false;
     controller.waveNumber = '01';
-    controller.totalWaves = 10;
+    controller.totalWaves = 15;
     controller.waveState = 'HOSTILES INBOUND';
     controller.scoreText = '000000';
     controller.fpsText = '-- FPS';
@@ -40,13 +40,19 @@
     controller.fireHint = 'F';
     controller.dashHint = 'SPACE';
     controller.ultimateKeyHint = 'E';
+    controller.prismChainHint = 'Q';
+    controller.prismSurgeHint = 'R';
+    controller.prismGodModeHint = 'G';
+    controller.prismChainState = 'READY [Q]';
+    controller.prismSurgeState = 'READY [R]';
+    controller.prismGodModeState = 'OFF [G]';
     controller.deathResult = 'Your vessel has been overwhelmed. Refit and try again.';
     controller.victoryResult = 'All hostile waves eliminated. Sector secured.';
 
     controller.ships = [
-      { id: 1, name: 'Casual', color: '#70b7ff', shape: 'triangle', desc: 'A dependable frame with balanced systems.', stats: '100 HP · BALANCED' },
+      { id: 1, name: 'Casual', color: '#4d9fff', shape: 'triangle', desc: 'A dependable frame with balanced systems.', stats: '100 HP · BALANCED' },
       { id: 2, name: 'Assassin', color: '#d46bff', shape: 'dart', desc: 'Fast movement, high damage and an evasive dash.', stats: '70 HP · HIGH DAMAGE' },
-      { id: 3, name: 'Tank', color: '#6de0ad', shape: 'heavy', desc: 'Heavy hull, slow systems and a starting shield.', stats: '150 HP · SHIELDED' },
+      { id: 3, name: 'Tank', color: '#64d99b', shape: 'heavy', desc: 'Heavy hull, slow systems and a starting shield.', stats: '150 HP · SHIELDED' },
       { id: 4, name: 'Rapier', color: '#ffca70', shape: 'rapier', desc: 'Melee-only duelist with a sweeping energy blade.', stats: '80 HP · MELEE' },
       { id: 5, name: 'Prism', color: '#c18aff', shape: 'prism', desc: 'Fragile spectrum craft with a devastating beam.', stats: '40 HP · PRISM BEAM' }
     ];
@@ -107,6 +113,9 @@
     controller.saveRun = function () {
       if (window.astrogueSaveRun) window.astrogueSaveRun(controller.selectedSlot);
     };
+    controller.resumeRun = function () { if (window.astrogueResumeRun) window.astrogueResumeRun(); };
+    controller.pauseSave = function () { if (window.astrogueSaveRun) window.astrogueSaveRun(controller.selectedSlot); };
+    controller.quitRun = function () { if (window.astrogueReturnToCommand) window.astrogueReturnToCommand(); };
     controller.toggleSound = function () {
       controller.soundEnabled = !controller.soundEnabled;
       localStorage.setItem('astrogue-sound', controller.soundEnabled ? 'on' : 'off');
@@ -125,7 +134,11 @@
     };
 
     window.addEventListener('astrogue:screen', function (event) {
-      $scope.$applyAsync(function () { controller.screen = event.detail || 'game'; });
+      const nextScreen = event.detail || 'game';
+      $scope.$applyAsync(function () {
+        if (nextScreen === 'game' && (controller.phase === 'gameover' || controller.phase === 'victory')) return;
+        controller.screen = nextScreen;
+      });
     });
 
     window.addEventListener('astrogue:progression', function (event) {
@@ -158,6 +171,10 @@
       const snapshot = event.detail || {};
       $scope.$applyAsync(function () {
         controller.phase = snapshot.phase || 'menu';
+        if (controller.phase === 'paused') controller.screen = 'pause';
+        if (controller.phase === 'gameover' || controller.phase === 'victory') controller.screen = controller.phase;
+        if (controller.phase === 'playing' || controller.phase === 'cards' || controller.phase === 'dying') controller.screen = 'game';
+        if (controller.phase === 'menu' && ['game', 'pause', 'gameover', 'victory'].includes(controller.screen)) controller.screen = 'main';
         const player = snapshot.player;
         controller.isPrism = !!player && player.className === 'Prism';
         if (player) {
@@ -172,13 +189,16 @@
           controller.dashState = player.dashReady ? 'READY [' + controller.dashHint + ']' : Number(player.dashCd).toFixed(1) + 's';
           controller.dashColor = player.dashReady ? 'var(--cyan)' : 'var(--text)';
           controller.ultimateState = !player.prismUnlocked ? 'LOCKED [' + controller.ultimateKeyHint + ']' : player.prismBeam ? 'FIRING' : player.prismCooldown > 0 ? Number(player.prismCooldown).toFixed(1) + 's' : 'READY [' + controller.ultimateKeyHint + ']';
+          controller.prismChainState = player.prismChainBeam ? 'ACTIVE' : player.prismChainCooldown > 0 ? Number(player.prismChainCooldown).toFixed(1) + 's' : 'READY [' + controller.prismChainHint + ']';
+          controller.prismSurgeState = player.prismSurgeBeam ? 'ACTIVE' : player.prismSurgeCooldown > 0 ? Number(player.prismSurgeCooldown).toFixed(1) + 's' : 'READY [' + controller.prismSurgeHint + ']';
+          controller.prismGodModeState = player.prismGodMode ? 'ACTIVE [' + controller.prismGodModeHint + ']' : 'OFF [' + controller.prismGodModeHint + ']';
         } else {
           controller.hp = 0;
           controller.hpRatio = 0;
           controller.xpRatio = 0;
         }
         controller.waveNumber = String(snapshot.wave || 1).padStart(2, '0');
-        controller.totalWaves = snapshot.totalWaves || 5;
+        controller.totalWaves = snapshot.totalWaves || 15;
         const boss = (snapshot.enemies || []).find(enemy => enemy.boss);
         controller.waveState = snapshot.intermission ? 'NEXT WAVE INBOUND' : boss ? (boss.type === 'eyeBoss' ? 'THE EYE IS WATCHING' : 'HIVEMIND DETECTED') : 'HOSTILES ACTIVE';
         controller.scoreText = String(snapshot.score || 0).padStart(6, '0');
@@ -198,6 +218,9 @@
         controller.fireHint = keys.fire || controller.fireHint;
         controller.dashHint = keys.dash || controller.dashHint;
         controller.ultimateKeyHint = keys.ultimate || controller.ultimateKeyHint;
+        controller.prismChainHint = keys.prismChain || controller.prismChainHint;
+        controller.prismSurgeHint = keys.prismSurge || controller.prismSurgeHint;
+        controller.prismGodModeHint = keys.prismGodMode || controller.prismGodModeHint;
       });
     });
     window.addEventListener('astrogue:runResult', function (event) {

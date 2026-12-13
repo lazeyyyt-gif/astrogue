@@ -160,9 +160,68 @@ inputService.keys.right = true
 WorkerFactory.get("PlayerService"):updatePlayer(smoothPlayer, 0.016)
 assert(smoothPlayer.vx > 0 and smoothPlayer.vx < smoothPlayer:movementSpeed(), "Player movement should accelerate smoothly")
 inputService.keys.right = false
+simulation.phase = "playing"
+local timeBeforePause = simulation.time
+messages:dispatch({t = "pause"})
+assert(simulation.phase == "paused", "Tab pause should suspend the simulation")
+simulation:tick(0.5)
+assert(simulation.time == timeBeforePause, "A paused simulation must not advance")
+messages:dispatch({t = "resume"})
+assert(simulation.phase == "playing", "Resume should restore the active run")
 
 local smoothEnemy = enemies:spawn("red", 1100, 1000)
 enemies:updateEnemy(smoothEnemy, 0.016, smoothPlayer)
 assert(smoothEnemy.vx < 0 and math.abs(smoothEnemy.vx) < smoothEnemy.speed, "Enemy movement should accelerate smoothly")
+
+local skillPlayer = Player.new(20, PlayerClasses.getById(1))
+skillPlayer.hp = 50
+skillPlayer.skills.vampire = 2
+simulation.player = skillPlayer
+simulation.enemies = {}
+local vampireTarget = enemies:spawn("red", 1100, 1000)
+enemies:onEnemyDeath(vampireTarget)
+assert(skillPlayer.hp == 50.5, "Vampire must heal 0.25 HP per stack on each kill")
+
+skillPlayer.hp = 50
+skillPlayer.skills.regeneration = 2
+simulation.player = skillPlayer
+inputService.keys = {up = false, down = false, left = false, right = false}
+WorkerFactory.get("PlayerService"):updatePlayer(skillPlayer, 1)
+assert(math.abs(skillPlayer.hp - 50.8) < 0.0001, "Regeneration must heal 0.4 HP per second per stack")
+
+local scene = WorkerFactory.get("SceneService")
+scene.cameraX = 0
+scene.cameraY = 0
+scene.viewWidth = 1280
+scene.viewHeight = 720
+local rocketPlayer = Player.new(21, PlayerClasses.getById(1))
+rocketPlayer.x = 640
+rocketPlayer.y = 360
+rocketPlayer.skills.rocket = 1
+simulation.player = rocketPlayer
+simulation.enemies = {
+  enemies:spawn("red", 1800, 1000),
+  enemies:spawn("red", 700, 360),
+}
+simulation.projectiles = {}
+combat:launchRockets(rocketPlayer)
+assert(#simulation.projectiles == 3, "A first rocket upgrade must launch three missiles")
+for _, rocket in ipairs(simulation.projectiles) do
+  assert(rocket.targetId == simulation.enemies[2].id, "Missiles must only acquire an on-screen target")
+  assert(rocket.damage == 0.5, "Each missile must start at 0.5 damage")
+end
+simulation.projectiles = {}
+rocketPlayer.skills.rocket = 2
+combat:launchRockets(rocketPlayer)
+assert(#simulation.projectiles == 5, "Each rocket upgrade must add two missiles to the next surge")
+for _, rocket in ipairs(simulation.projectiles) do
+  assert(rocket.damage == 1.0, "Each rocket upgrade must add 0.5 damage per missile")
+end
+simulation.projectiles = {}
+rocketPlayer.skills.rocket = 1
+combat:launchRockets(rocketPlayer)
+simulation.enemies[2].x = 1800
+combat:updateProjectile(simulation.projectiles[1], 0.016, rocketPlayer)
+assert(simulation.projectiles[1].homing == false, "Missiles must stop tracking a target once it leaves the camera")
 
 print("Gameplay tests passed.")

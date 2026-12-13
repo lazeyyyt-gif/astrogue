@@ -28,11 +28,38 @@ local enemies = WorkerFactory.get("EnemyService")
 local waves = WorkerFactory.get("WaveService")
 local saves = WorkerFactory.get("SaveService")
 
-assert(waves.totalWaves == 10, "Campaign must contain ten waves")
+assert(waves.totalWaves == 15, "Campaign must contain fifteen waves")
 local waveFive = waves:waveDefinition(5)
 assert(waveFive[#waveFive].type == "hivemind", "Hivemind must remain the wave-five boss")
 local waveTen = waves:waveDefinition(10)
 assert(#waveTen > 0, "Wave ten must contain a normal enemy phase")
+local waveFifteen = waves:waveDefinition(15)
+assert(#waveFifteen > 0, "Wave fifteen must contain the final enemy phase")
+
+local finalWaveHasBoss = false
+for _, entry in ipairs(waveFifteen) do
+  if entry.type == "hivemind" then finalWaveHasBoss = true end
+end
+assert(finalWaveHasBoss, "Wave fifteen must include the final Hivemind boss")
+
+local enemyShapes = {}
+for enemyType, definition in pairs(WorkerFactory.get("EnemyService").defs) do
+  assert(not enemyShapes[definition.shape], "Every enemy archetype must have a distinct geometric silhouette")
+  enemyShapes[definition.shape] = enemyType
+end
+local skillService = WorkerFactory.get("SkillService")
+skillService.rollQueue = 0
+simulation.phase = "playing"
+simulation.enemies = {}
+waves:reset()
+waves.wave = 1
+waves.waveActive = true
+waves.spawnQueue = {}
+waves:update(0.016)
+assert(skillService.rollQueue == 1, "Every cleared wave must queue one guaranteed upgrade")
+waves:update(0.016)
+assert(skillService.rollQueue == 1, "A cleared wave must not award duplicate guaranteed upgrades")
+
 for _, entry in ipairs(waveTen) do assert(entry.type ~= "eyeBoss", "Eye boss must wait until wave-ten enemies are cleared") end
 
 progression.data = {
@@ -67,6 +94,7 @@ waves:update(0.016)
 local eyeBoss = nil
 for _, enemy in ipairs(simulation.enemies) do if enemy.type == "eyeBoss" then eyeBoss = enemy end end
 assert(eyeBoss and eyeBoss.maxHp == 2400, "Eye boss must spawn after wave-ten enemies and have 2400 HP")
+assert(eyeBoss.shape == "eyeBoss", "Eye boss must use its dedicated geometric design")
 assert(eyeBoss.x == simulation.player.x and eyeBoss.y == math.max(140, simulation.player.y - 220), "Eye boss must spawn inside the player camera view")
 simulation.projectiles = {}
 WorkerFactory.get("CombatService"):spawnEyeBarrage(eyeBoss, simulation.player, false)
@@ -95,9 +123,42 @@ saves.activeSlot = 2
 assert(saves:saveCurrent(1), "Autosave must accept an active run slot")
 assert(sent[#sent].slot == 2, "Autosave must not overwrite a different slot")
 assert(saves.activeSlot == 2, "Autosave must keep the active slot")
-saves:deleteActive()
-assert(sent[#sent].t == "deleteSave" and sent[#sent].slot == 2, "Death cleanup must delete the active run slot")
-assert(saves.activeSlot == 0, "Deleted run slots must no longer remain active")
+local messageCountBeforeDeath = #sent
+saves:deactivate()
+assert(saves.activeSlot == 0, "A finished run must stop autosaving")
+assert(#sent == messageCountBeforeDeath, "Death must not issue a save-slot deletion")
+assert(sent[#sent].t == "saveSlot" and sent[#sent].slot == 2, "The last checkpoint must remain stored after death")
+
+-- Exercise repeated death-screen transitions. A game over must award and
+-- persist progression without deleting the player's last save checkpoint.
+local playerService = WorkerFactory.get("PlayerService")
+local deleteMessagesBeforeDeaths = 0
+for _, message in ipairs(sent) do
+  if message.t == "deleteSave" then deleteMessagesBeforeDeaths = deleteMessagesBeforeDeaths + 1 end
+end
+local runsBeforeDeaths = progression.data.totalRuns
+for deathNumber = 1, 3 do
+  simulation:beginRun(1)
+  saves.activeSlot = deathNumber
+  progression.runScore = 100 + deathNumber * 10
+  progression.runKills = deathNumber
+  assert(saves:saveCurrent(deathNumber), "Each test run must have a stored checkpoint")
+  local doomedPlayer = simulation.player
+  doomedPlayer.hp = 1
+  doomedPlayer.invuln = 0
+  assert(playerService:damagePlayer(doomedPlayer, 2), "Lethal damage must be accepted")
+  assert(simulation.phase == "dying", "Lethal damage must enter the dying phase")
+  simulation:tick(1.6)
+  assert(simulation.phase == "gameover", "Death animation must reach the game-over screen")
+  assert(saves.activeSlot == 0, "Game over must deactivate autosaving")
+  assert(progression.data.totalRuns == runsBeforeDeaths + deathNumber, "Every death must finish exactly one run")
+end
+local deleteMessagesAfterDeaths = 0
+for _, message in ipairs(sent) do
+  if message.t == "deleteSave" then deleteMessagesAfterDeaths = deleteMessagesAfterDeaths + 1 end
+end
+assert(deleteMessagesAfterDeaths == deleteMessagesBeforeDeaths, "Repeated deaths must never delete saved slots")
+assert(progression.data.credits >= 33, "Repeated deaths must preserve run rewards in progression")
 
 local developer = WorkerFactory.get("DeveloperService")
 developer.enabled = false

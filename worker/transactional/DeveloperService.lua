@@ -65,6 +65,13 @@ function DeveloperService:initialize()
     elseif action == "cards" then
       SimulationService:beginRun(1)
       self.factory.get("SkillService"):queueRoll()
+    elseif action == "killPlayer" then
+      local player = SimulationService.player
+      if player then
+        player.hp = 1
+        player.invuln = 0
+        self.factory.get("PlayerService"):damagePlayer(player, 2)
+      end
     end
   end)
 end

@@ -1,0 +1,8 @@
+{
+  "appId": "com.astrogue.launcher",
+  "productName": "Astrogue Launcher",
+  "directories": { "app": "launcher", "output": "dist/launcher" },
+  "files": ["main.cjs", "preload.cjs", "index.html", "renderer.js", "styles.css", "package.json"],
+  "linux": { "target": ["AppImage"], "category": "Game" },
+  "asar": true
+}

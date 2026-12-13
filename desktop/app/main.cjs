@@ -3,15 +3,19 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const http = require('node:http');
 const fs = require('node:fs');
+const net = require('node:net');
+
+if (process.env.ASTROGUE_DATA_ROOT) app.setPath('userData', path.resolve(process.env.ASTROGUE_DATA_ROOT));
 
 const projectRoot = app.isPackaged ? path.join(process.resourcesPath, 'game') : path.resolve(__dirname, '../..');
-const port = Number(process.env.PORT) || 8080;
+let port = Number(process.env.PORT) || 0;
+let databasePort = Number(process.env.ASTROGUE_DB_SERVICE_PORT) || 0;
 const host = '127.0.0.1';
-let bridgeProcess = null;
+let runtimeProcess = null;
 let mainWindow = null;
 let stopping = false;
 
-function waitForBridge(attempt = 0) {
+function waitForBackend(attempt = 0) {
   return new Promise((resolve, reject) => {
     const request = http.get({ host, port, path: '/' }, response => {
       response.resume();
@@ -21,8 +25,8 @@ function waitForBridge(attempt = 0) {
     request.setTimeout(800, () => request.destroy());
     request.on('error', retry);
     function retry() {
-      if (attempt >= 150) reject(new Error('Astrogue bridge did not start.'));
-      else setTimeout(() => waitForBridge(attempt + 1).then(resolve, reject), 200);
+      if (attempt >= 150) reject(new Error('Astrogue business backend did not start.'));
+      else setTimeout(() => waitForBackend(attempt + 1).then(resolve, reject), 200);
     }
   });
 }
@@ -42,21 +46,41 @@ function readEnvironment(filePath) {
   return values;
 }
 
-function startBridge() {
-  const homeBun = path.join(app.getPath('home'), '.bun', 'bin', 'bun');
-  const bunBinary = process.env.BUN_BIN || (fs.existsSync(homeBun) ? homeBun : 'bun');
+function allocatePort(excludedPort = 0) {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once('error', reject);
+    probe.listen(0, host, () => {
+      const selectedPort = probe.address().port;
+      probe.close(error => {
+        if (error) reject(error);
+        else if (selectedPort === excludedPort) allocatePort(excludedPort).then(resolve, reject);
+        else resolve(selectedPort);
+      });
+    });
+  });
+}
+
+function startRuntime() {
   const saveDirectory = app.getPath('userData');
   fs.mkdirSync(saveDirectory, { recursive: true });
   const environmentFile = path.join(saveDirectory, '.env');
+  const projectEnvironmentFile = path.join(projectRoot, '.env');
   const exampleFile = path.join(projectRoot, '.env.example');
-  if (!fs.existsSync(environmentFile) && fs.existsSync(exampleFile)) fs.copyFileSync(exampleFile, environmentFile);
+  if (!fs.existsSync(environmentFile)) {
+    if (fs.existsSync(projectEnvironmentFile)) fs.copyFileSync(projectEnvironmentFile, environmentFile);
+    else if (fs.existsSync(exampleFile)) fs.copyFileSync(exampleFile, environmentFile);
+  }
   const runtimeEnvironment = { ...readEnvironment(environmentFile), ...process.env };
-  bridgeProcess = spawn(bunBinary, ['run', 'start'], {
+  const bundledLua = path.join(process.resourcesPath, 'runtime', 'lua');
+  const luaBinary = app.isPackaged && fs.existsSync(bundledLua) ? bundledLua : (process.env.LUA_BIN || 'lua');
+  const runtimePath = path.join(projectRoot, 'start.js');
+  runtimeProcess = spawn(process.execPath, [runtimePath], {
     cwd: projectRoot,
-    env: { ...runtimeEnvironment, HOST: host, PORT: String(port), ASTROGUE_SAVE_PATH: path.join(saveDirectory, 'progression.json'), ASTROGUE_SAVE_SLOTS_PATH: path.join(saveDirectory, 'save-slots.json') },
+    env: { ...runtimeEnvironment, ASTROGUE_DB_USE_ENV: '1', ASTROGUE_DB_SERVICE_PORT: String(databasePort), ELECTRON_RUN_AS_NODE: '1', LUA_BIN: luaBinary, HOST: host, PORT: String(port), ASTROGUE_SAVE_PATH: path.join(saveDirectory, 'progression.json'), ASTROGUE_SAVE_SLOTS_PATH: path.join(saveDirectory, 'save-slots.json') },
     stdio: 'inherit'
   });
-  bridgeProcess.on('error', error => {
+  runtimeProcess.on('error', error => {
     if (!stopping) dialog.showErrorBox('Astrogue could not start', error.message);
   });
 }
@@ -81,9 +105,11 @@ async function createWindow() {
 }
 
 app.whenReady().then(async () => {
-  startBridge();
   try {
-    await waitForBridge();
+    if (!port) port = await allocatePort();
+    if (!databasePort) databasePort = await allocatePort(port);
+    startRuntime();
+    await waitForBackend();
     await createWindow();
   } catch (error) {
     console.error('[Astrogue] Startup failed:', error);
@@ -95,12 +121,12 @@ app.whenReady().then(async () => {
   });
 });
 
-function stopBridge() {
+function stopRuntime() {
   stopping = true;
-  if (bridgeProcess && !bridgeProcess.killed) bridgeProcess.kill('SIGTERM');
+  if (runtimeProcess && !runtimeProcess.killed) runtimeProcess.kill('SIGTERM');
 }
 
-app.on('before-quit', stopBridge);
+app.on('before-quit', stopRuntime);
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });

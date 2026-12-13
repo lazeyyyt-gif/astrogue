@@ -183,38 +183,53 @@ class Renderer {
     ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
   }
 
-  drawShip(x, y, angle, size, color, isPlayer = false) {
+  drawShip(x, y, angle, size, color, isPlayer = false, shape = 'triangle') {
     const ctx = this.ctx;
+    const shapes = {
+      triangle: [[1, 0], [-0.68, -0.62], [-0.38, 0], [-0.68, 0.62]],
+      dart: [[1, 0], [-0.82, -0.7], [-0.3, -0.18], [-0.95, 0], [-0.3, 0.18], [-0.82, 0.7]],
+      micro: [[1, 0], [0.2, -0.35], [-0.15, -1], [-0.35, -0.35], [-1, -0.2], [-0.4, 0.12], [-0.6, 0.82], [0, 0.42], [0.6, 0.82], [0.4, 0.12], [1, -0.2]],
+      hex: [[0.72, 0], [0.38, -0.66], [-0.38, -0.66], [-0.72, 0], [-0.38, 0.66], [0.38, 0.66]],
+      fortress: [[0.3, -0.92], [0.76, -0.72], [1, -0.28], [0.86, 0.55], [0.38, 0.9], [-0.38, 0.9], [-0.86, 0.55], [-1, -0.28], [-0.76, -0.72], [-0.3, -0.92], [-0.12, -0.42], [0.12, -0.42]],
+      sting: [[1, 0], [0.35, -0.18], [-0.12, -0.92], [-0.26, -0.2], [-0.86, -0.58], [-0.56, 0], [-0.86, 0.58], [-0.26, 0.2], [-0.12, 0.92], [0.35, 0.18]],
+      heavy: [[0.35, -0.8], [0.85, -0.58], [0.95, -0.15], [0.72, 0.68], [0.2, 0.9], [-0.2, 0.9], [-0.72, 0.68], [-0.95, -0.15], [-0.85, -0.58], [-0.35, -0.8]],
+      rapier: [[1, 0], [0.15, -0.24], [-0.78, -0.82], [-0.58, -0.12], [-0.7, 0], [-0.58, 0.12], [-0.78, 0.82], [0.15, 0.24]],
+      prism: [[1, 0], [0, -0.82], [-0.85, 0], [0, 0.82]],
+      grunge: [[1, 0], [0.28, -0.22], [0.15, -0.9], [-0.18, -0.42], [-0.82, -0.78], [-0.55, -0.12], [-1, 0.18], [-0.34, 0.3], [-0.2, 0.92], [0.22, 0.4], [0.78, 0.72], [0.58, 0.08]],
+      hivemind: [[1, 0], [0.55, -0.34], [0.62, -0.88], [0.12, -0.58], [-0.18, -1], [-0.38, -0.48], [-0.94, -0.62], [-0.62, -0.12], [-1, 0.25], [-0.42, 0.38], [-0.18, 0.96], [0.22, 0.52], [0.82, 0.72], [0.58, 0.16]],
+      eyeBoss: [[1, 0], [0.62, -0.2], [0.72, -0.72], [0.22, -0.58], [0, -1], [-0.22, -0.58], [-0.72, -0.72], [-0.62, -0.2], [-1, 0], [-0.62, 0.2], [-0.72, 0.72], [-0.22, 0.58], [0, 1], [0.22, 0.58], [0.72, 0.72], [0.62, 0.2]]
+    };
+    const points = shapes[shape] || shapes.triangle;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
-    ctx.shadowBlur = isPlayer ? 22 : 12;
+    ctx.shadowBlur = isPlayer ? 20 : 10;
     ctx.shadowColor = color;
     ctx.fillStyle = color;
-    ctx.strokeStyle = 'rgba(235,246,255,.85)';
-    ctx.lineWidth = isPlayer ? 1.4 : 0.8;
+    ctx.strokeStyle = 'rgba(245,248,252,.9)';
+    ctx.lineWidth = isPlayer ? 1.6 : 1;
     ctx.beginPath();
-    ctx.moveTo(size, 0);
-    ctx.lineTo(-size * 0.68, -size * 0.62);
-    ctx.lineTo(-size * 0.38, 0);
-    ctx.lineTo(-size * 0.68, size * 0.62);
+    points.forEach(([px, py], index) => {
+      const vx = px * size;
+      const vy = py * size * 0.78;
+      if (index === 0) ctx.moveTo(vx, vy);
+      else ctx.lineTo(vx, vy);
+    });
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(5,12,24,.82)';
+    ctx.fillStyle = 'rgba(5,8,12,.82)';
     ctx.beginPath();
     ctx.moveTo(size * 0.35, 0);
-    ctx.lineTo(-size * 0.35, -size * 0.22);
-    ctx.lineTo(-size * 0.35, size * 0.22);
+    ctx.lineTo(-size * 0.3, -size * 0.16);
+    ctx.lineTo(-size * 0.42, 0);
+    ctx.lineTo(-size * 0.3, size * 0.16);
     ctx.closePath();
     ctx.fill();
     if (isPlayer) {
-      ctx.fillStyle = '#dffaff';
-      ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      ctx.arc(-size * 0.58, 0, size * 0.16, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(-size * 0.62, -size * 0.06, size * 0.18, size * 0.12);
     }
     ctx.restore();
   }
@@ -252,6 +267,76 @@ class Renderer {
     ctx.lineTo(size * 0.08, 0);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
+  }
+
+  drawPrismChainBeam(snapshot, time) {
+    const beam = snapshot.player && snapshot.player.prismChainBeam;
+    if (!beam || !beam.segments) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    beam.segments.forEach((segment, index) => {
+      const x1 = this.screenX(segment.x1);
+      const y1 = this.screenY(segment.y1);
+      const x2 = this.screenX(segment.x2);
+      const y2 = this.screenY(segment.y2);
+      const width = 13 + Math.min(20, segment.bounce * 2);
+      const gradient = ctx.createLinearGradient(x1, y1, x2, y2);
+      gradient.addColorStop(0, '#75ffe1');
+      gradient.addColorStop(0.5, '#a2f5ff');
+      gradient.addColorStop(1, '#c18aff');
+      ctx.strokeStyle = gradient;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.3;
+      ctx.lineWidth = width * 2.4;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.95;
+      ctx.lineWidth = width;
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = 0.9;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      this.drawGlow(x2, y2, 20 + segment.bounce * 2, 'rgb(117,255,225)', 0.3);
+    });
+    ctx.restore();
+  }
+
+  drawPrismSurgeBeam(snapshot, time) {
+    const beam = snapshot.player && snapshot.player.prismSurgeBeam;
+    if (!beam) return;
+    const player = snapshot.player;
+    const ctx = this.ctx;
+    const x = this.screenX(player.x);
+    const y = this.screenY(player.y);
+    const endX = x + Math.cos(beam.angle) * beam.length;
+    const endY = y + Math.sin(beam.angle) * beam.length;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const gradient = ctx.createLinearGradient(x, y, endX, endY);
+    gradient.addColorStop(0, '#9d83ff');
+    gradient.addColorStop(0.45, '#a8d7ff');
+    gradient.addColorStop(1, '#f2d5ff');
+    ctx.strokeStyle = gradient;
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = beam.radius * 3.2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(endX, endY);
+    ctx.stroke();
+    ctx.globalAlpha = 0.92;
+    ctx.lineWidth = beam.radius;
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.globalAlpha = 0.9;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    this.drawGlow(x + Math.cos(beam.angle) * 90, y + Math.sin(beam.angle) * 90, 34, 'rgb(168,215,255)', 0.25);
     ctx.restore();
   }
 
@@ -425,25 +510,14 @@ class Renderer {
         const angle = player.bladeAngle + (i / player.bladeCount) * Math.PI * 2;
         const bx = x + Math.cos(angle) * 72;
         const by = y + Math.sin(angle) * 72;
-        ctx.strokeStyle = 'rgba(84,230,224,.22)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(bx, by);
-        ctx.stroke();
-        this.drawGlow(bx, by, 20, 'rgb(84,230,224)', 0.18);
-        ctx.strokeStyle = '#8affef';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(bx, by, 9, 0, Math.PI * 2);
-        ctx.stroke();
+        this.drawShip(bx, by, angle + Math.PI / 2, 14, '#dce1e9', false, 'grunge');
       }
     }
 
     if (player.dashing) {
       for (let i = 1; i <= 3; i++) {
         ctx.globalAlpha = 0.17 / i;
-        this.drawShip(x - Math.cos(player.angle) * i * 15, y - Math.sin(player.angle) * i * 15, player.angle, 18, '#70b7ff', true);
+        this.drawShip(x - Math.cos(player.angle) * i * 15, y - Math.sin(player.angle) * i * 15, player.angle, 18, player.classColor, true, player.classShape);
       }
       ctx.globalAlpha = 1;
     }
@@ -465,7 +539,7 @@ class Renderer {
       ctx.restore();
       this.drawPrismShip(x, y, player.angle, player.dashing ? 21 : 18, color);
     }
-    else this.drawShip(x, y, player.angle, player.dashing ? 21 : 18, color, true);
+    else this.drawShip(x, y, player.angle, player.dashing ? 21 : 18, color, true, player.classShape);
 
     if (player.shield > 0) {
       ctx.strokeStyle = 'rgba(109,224,173,.7)';
@@ -525,87 +599,16 @@ class Renderer {
       if (enemy.type === 'eyeBoss') {
         ctx.save();
         ctx.translate(x, y);
-        ctx.rotate(Math.sin(time * 0.4) * 0.08);
-        ctx.shadowBlur = 48;
-        ctx.shadowColor = '#c9e4ff';
-        ctx.fillStyle = '#101b2b';
-        ctx.strokeStyle = '#d7e5ff';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, enemy.radius * 1.05, enemy.radius * 0.78, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.shadowBlur = 0;
-        for (let i = 0; i < 12; i++) {
-          const angle = i * Math.PI / 6 + time * 0.22;
-          const rootX = Math.cos(angle) * enemy.radius * 0.72;
-          const rootY = Math.sin(angle) * enemy.radius * 0.52;
-          ctx.strokeStyle = '#9eb6d5';
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.moveTo(rootX, rootY);
-          ctx.quadraticCurveTo(rootX + Math.cos(angle + 0.5) * 30, rootY + Math.sin(angle + 0.5) * 30, rootX + Math.cos(angle) * 48, rootY + Math.sin(angle) * 48);
-          ctx.stroke();
-        }
-        ctx.fillStyle = '#e9f4ff';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, enemy.radius * 0.56, enemy.radius * 0.43, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#6e9dcb';
-        ctx.beginPath();
-        ctx.arc(Math.sin(time * 1.8) * 12, Math.cos(time * 1.4) * 8, enemy.radius * 0.25, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#08111d';
-        ctx.beginPath();
-        ctx.arc(Math.sin(time * 1.8) * 12, Math.cos(time * 1.4) * 8, enemy.radius * 0.11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      } else if (enemy.type === 'hivemind') {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(Math.sin(time * 0.55) * 0.08);
-        ctx.shadowBlur = 35;
-        ctx.shadowColor = '#f15d9b';
-        ctx.fillStyle = '#54213f';
-        ctx.strokeStyle = '#f18aaa';
+        ctx.rotate(time * 0.12);
+        ctx.shadowBlur = 34;
+        ctx.shadowColor = '#d7e5ff';
+        ctx.fillStyle = '#8796aa';
+        ctx.strokeStyle = '#f2f5fa';
         ctx.lineWidth = 4;
         ctx.beginPath();
-        for (let i = 0; i < 18; i++) {
-          const angle = (i / 18) * Math.PI * 2;
-          const radius = enemy.radius * (0.82 + Math.sin(time * 2 + i * 1.7) * 0.09);
-          const px = Math.cos(angle) * radius;
-          const py = Math.sin(angle) * radius;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.shadowBlur = 0;
-        for (let i = 0; i < 3; i++) {
-          const eyeX = (i - 1) * 31;
-          const eyeY = -8 + Math.sin(time * 2.4 + i) * 3;
-          ctx.fillStyle = '#f5dce7';
-          ctx.beginPath();
-          ctx.ellipse(eyeX, eyeY, 10, 7, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#e83d77';
-          ctx.beginPath();
-          ctx.arc(eyeX + Math.sin(time * 1.8 + i) * 3, eyeY, 3.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-      } else if (enemy.type === 'hiveExploder') {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(time * 1.8);
-        ctx.fillStyle = '#8f382e';
-        ctx.strokeStyle = '#ff9a67';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        for (let i = 0; i < 12; i++) {
-          const angle = i / 12 * Math.PI * 2;
-          const radius = enemy.radius * (i % 2 ? 0.72 : 1.25);
+        for (let i = 0; i < 16; i++) {
+          const angle = i * Math.PI / 8;
+          const radius = enemy.radius * (i % 2 === 0 ? 1 : 0.68);
           const px = Math.cos(angle) * radius;
           const py = Math.sin(angle) * radius;
           if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
@@ -613,43 +616,71 @@ class Renderer {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        ctx.restore();
-      } else if (enemy.type === 'hiveRanged') {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(time * -0.8);
-        ctx.strokeStyle = '#edb4ff';
-        ctx.lineWidth = 3;
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#111722';
+        ctx.strokeStyle = '#e5eaf2';
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.ellipse(0, 0, enemy.radius * 1.3, enemy.radius * 0.72, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = '#9b5fc4';
-        ctx.beginPath();
-        ctx.arc(0, 0, enemy.radius * 0.72, 0, Math.PI * 2);
+        ctx.moveTo(enemy.radius * 0.56, 0);
+        ctx.lineTo(0, -enemy.radius * 0.42);
+        ctx.lineTo(-enemy.radius * 0.5, 0);
+        ctx.lineTo(0, enemy.radius * 0.42);
+        ctx.closePath();
         ctx.fill();
+        ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+          const angle = i * Math.PI / 4 + time * 0.18;
+          ctx.strokeStyle = 'rgba(245,248,252,.65)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(angle) * enemy.radius * 0.7, Math.sin(angle) * enemy.radius * 0.7);
+          ctx.lineTo(Math.cos(angle) * enemy.radius * 1.22, Math.sin(angle) * enemy.radius * 1.22);
+          ctx.stroke();
+        }
         ctx.restore();
-      } else if (enemy.type === 'hiveFighter') {
-        this.drawShip(x, y, enemy.angle || 0, enemy.radius * 1.35, '#ed718a');
-      } else if (enemy.type === 'tank') {
+      } else if (enemy.type === 'hivemind') {
         ctx.save();
         ctx.translate(x, y);
-        ctx.rotate(enemy.angle || 0);
-        ctx.shadowBlur = 22;
-        ctx.shadowColor = enemy.color;
-        ctx.fillStyle = '#34234e';
-        ctx.strokeStyle = enemy.color;
-        ctx.lineWidth = 3;
+        ctx.rotate(time * 0.08);
+        ctx.shadowBlur = 28;
+        ctx.shadowColor = '#f18aaa';
+        ctx.fillStyle = '#54213f';
+        ctx.strokeStyle = '#f1b1c6';
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.rect(-enemy.radius * 0.78, -enemy.radius * 0.78, enemy.radius * 1.56, enemy.radius * 1.56);
+        for (let i = 0; i < 14; i++) {
+          const angle = i / 14 * Math.PI * 2;
+          const radius = enemy.radius * (i % 2 ? 0.72 : 1.08);
+          const px = Math.cos(angle) * radius;
+          const py = Math.sin(angle) * radius;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = 'rgba(226,205,255,.65)';
+        ctx.strokeStyle = '#f5dce7';
         ctx.lineWidth = 2;
-        ctx.strokeRect(-enemy.radius * 0.45, -enemy.radius * 0.45, enemy.radius * 0.9, enemy.radius * 0.9);
+        ctx.beginPath();
+        ctx.moveTo(-enemy.radius * 0.48, -enemy.radius * 0.3);
+        ctx.lineTo(0, -enemy.radius * 0.56);
+        ctx.lineTo(enemy.radius * 0.48, -enemy.radius * 0.3);
+        ctx.lineTo(enemy.radius * 0.34, enemy.radius * 0.42);
+        ctx.lineTo(0, enemy.radius * 0.58);
+        ctx.lineTo(-enemy.radius * 0.34, enemy.radius * 0.42);
+        ctx.closePath();
+        ctx.stroke();
         ctx.restore();
+      } else if (enemy.type === 'hiveExploder') {
+        this.drawShip(x, y, enemy.angle || 0, enemy.radius * 1.25, enemy.color, false, enemy.shape || 'grunge');
+      } else if (enemy.type === 'hiveRanged') {
+        this.drawShip(x, y, enemy.angle || 0, enemy.radius * 1.3, enemy.color, false, enemy.shape || 'prism');
+      } else if (enemy.type === 'hiveFighter') {
+        this.drawShip(x, y, enemy.angle || 0, enemy.radius * 1.35, enemy.color, false, enemy.shape || 'sting');
+      } else if (enemy.type === 'tank') {
+        this.drawShip(x, y, enemy.angle || 0, enemy.radius * 1.15, enemy.color, false, enemy.shape || 'fortress');
       } else {
-        this.drawShip(x, y, enemy.angle || 0, enemy.radius * (enemy.type === 'mini' ? 1.05 : 1.15), enemy.color);
+        this.drawShip(x, y, enemy.angle || 0, enemy.radius * (enemy.type === 'mini' ? 1.05 : 1.15), enemy.color, false, enemy.shape || (enemy.type === 'mini' ? 'micro' : 'triangle'));
       }
 
       const ratio = Math.max(0, Math.min(1, enemy.hp / Math.max(1, enemy.maxHp)));
@@ -700,10 +731,28 @@ class Renderer {
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(projectile.angle || 0);
-        ctx.fillStyle = '#ffc17a';
-        ctx.fillRect(-10, -3, 17, 6);
-        ctx.fillStyle = '#ff657a';
-        ctx.fillRect(-12, -2, 5, 4);
+        ctx.fillStyle = '#dce1e9';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(2, -4);
+        ctx.lineTo(-9, -3);
+        ctx.lineTo(-6, 0);
+        ctx.lineTo(-9, 3);
+        ctx.lineTo(2, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#7d8796';
+        ctx.beginPath();
+        ctx.moveTo(-5, -3);
+        ctx.lineTo(-12, -7);
+        ctx.lineTo(-10, -1);
+        ctx.moveTo(-5, 3);
+        ctx.lineTo(-12, 7);
+        ctx.lineTo(-10, 1);
+        ctx.fill();
         ctx.restore();
       } else {
         const color = projectile.kind === 'ball' ? '#6de0ad' : playerShot ? '#8dcaff' : '#ff7888';
@@ -832,6 +881,8 @@ class Renderer {
     this.drawEnemies(snapshot, time);
     this.drawProjectiles(snapshot);
     this.drawPrismBeam(snapshot, time);
+    this.drawPrismChainBeam(snapshot, time);
+    this.drawPrismSurgeBeam(snapshot, time);
     this.drawMeleeArc(snapshot);
     this.drawPlayer(snapshot, time);
     this.drawCrosshair(snapshot);

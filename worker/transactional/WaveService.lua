@@ -1,8 +1,10 @@
+local GameBalance = require("GameBalance")
+
 local WaveService = {
   name = "WaveService",
   initialized = false,
   wave = 0,
-  totalWaves = 10,
+  totalWaves = GameBalance.waves.total,
   spawnQueue = {},
   intermission = 0,
   waveActive = false,
@@ -19,6 +21,8 @@ function WaveService:reset()
   self.intermission = 0
   self.waveActive = false
   self.eyeBossSpawned = false
+  self.waveUpgradeQueued = false
+  self.pendingVictory = false
 end
 
 function WaveService:waveDefinition(wave)
@@ -77,6 +81,26 @@ function WaveService:waveDefinition(wave)
     for i = 1, 10 do defs[#defs + 1] = {type = "red", delay = 0.3 + i * 0.35} end
     for i = 1, 6 do defs[#defs + 1] = {type = "green", delay = 1.5 + i * 0.9} end
     for i = 1, 4 do defs[#defs + 1] = {type = "hiveExploder", delay = 2 + i * 1.3} end
+  elseif wave == 11 then
+    for i = 1, 10 do defs[#defs + 1] = {type = "hiveFighter", delay = 0.3 + i * 0.55} end
+    for i = 1, 6 do defs[#defs + 1] = {type = "hiveRanged", delay = 1.2 + i * 0.85} end
+  elseif wave == 12 then
+    for i = 1, 8 do defs[#defs + 1] = {type = "yellow", delay = 0.25 + i * 0.65} end
+    for i = 1, 8 do defs[#defs + 1] = {type = "hiveExploder", delay = 0.8 + i * 0.8} end
+    for i = 1, 5 do defs[#defs + 1] = {type = "green", delay = 1.5 + i * 0.9} end
+  elseif wave == 13 then
+    for i = 1, 10 do defs[#defs + 1] = {type = "swarm", delay = 0.3 + i * 0.7} end
+    for i = 1, 8 do defs[#defs + 1] = {type = "hiveFighter", delay = 1 + i * 0.65} end
+    for i = 1, 6 do defs[#defs + 1] = {type = "hiveRanged", delay = 2 + i * 0.8} end
+  elseif wave == 14 then
+    for i = 1, 10 do defs[#defs + 1] = {type = "green", delay = 0.3 + i * 0.55} end
+    for i = 1, 8 do defs[#defs + 1] = {type = "hiveExploder", delay = 0.8 + i * 0.7} end
+    for i = 1, 8 do defs[#defs + 1] = {type = "yellow", delay = 1.5 + i * 0.7} end
+  elseif wave == 15 then
+    defs[#defs + 1] = {type = "hivemind", delay = 1}
+    for i = 1, 8 do defs[#defs + 1] = {type = "hiveExploder", delay = 3 + i * 0.9} end
+    for i = 1, 8 do defs[#defs + 1] = {type = "hiveRanged", delay = 4 + i * 0.85} end
+    for i = 1, 8 do defs[#defs + 1] = {type = "hiveFighter", delay = 5 + i * 0.75} end
   end
   return defs
 end
@@ -89,7 +113,7 @@ function WaveService:queueWave(wave)
   local queue = {}
   for i = 1, #defs do
     local entry = defs[i]
-    local margin = 140
+    local margin = GameBalance.waves.spawnMargin
     local side = math.random(1, 4)
     local x, y
     if side == 1 then
@@ -108,7 +132,7 @@ function WaveService:queueWave(wave)
     local player = SimulationService.player
     if player then
       local tries = 0
-      while (x - player.x) ^ 2 + (y - player.y) ^ 2 < 500 ^ 2 and tries < 8 do
+      while (x - player.x) ^ 2 + (y - player.y) ^ 2 < GameBalance.waves.minimumPlayerDistance ^ 2 and tries < 8 do
         side = math.random(1, 4)
         if side == 1 then
           x = math.random(margin, SceneService.worldWidth - margin)
@@ -130,6 +154,7 @@ function WaveService:queueWave(wave)
   end
   self.spawnQueue = queue
   self.waveActive = true
+  self.waveUpgradeQueued = false
 end
 
 function WaveService:startNextWave()
@@ -144,6 +169,11 @@ end
 
 function WaveService:update(dt)
   local SimulationService = self.factory.get("SimulationService")
+  if self.pendingVictory and SimulationService.phase == "playing" then
+    self.pendingVictory = false
+    SimulationService:setPhase("victory")
+    return
+  end
   local EnemyService = self.factory.get("EnemyService")
   local LevelingService = self.factory.get("LevelingService")
 
@@ -197,10 +227,16 @@ function WaveService:update(dt)
       self.waveActive = false
       self.factory.get("ProgressionService"):addScore(500 * self.wave, false)
       LevelingService:pullAllOrbs()
+      if not self.waveUpgradeQueued then
+        self.waveUpgradeQueued = true
+        for _ = 1, GameBalance.waves.upgradeRollsPerWave do
+          self.factory.get("SkillService"):queueRoll()
+        end
+      end
       if self.wave >= self.totalWaves then
-        SimulationService:setPhase("victory")
+        self.pendingVictory = true
       else
-        self.intermission = 3
+        self.intermission = GameBalance.waves.intermission
       end
     end
   end
@@ -208,7 +244,7 @@ end
 
 function WaveService:beginRun()
   self:reset()
-  self.intermission = 1.5
+  self.intermission = GameBalance.waves.initialIntermission
 end
 
 return WaveService

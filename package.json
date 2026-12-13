@@ -4,13 +4,18 @@
   "description": "Space shooter roguelike with Lua-authoritative simulation, Bun, AngularJS and Electron",
   "main": "desktop/app/main.cjs",
   "scripts": {
-    "start": "bun bridge.js",
-    "dev": "bun --watch bridge.js",
+    "start": "bun start.js",
+    "dev": "ASTROGUE_DEV_WATCH=1 bun start.js",
     "test": "bun test && lua tests/skill-service.test.lua && lua tests/gameplay.test.lua && lua tests/save-shop.test.lua",
     "desktop": "electron desktop/main.cjs",
     "desktop:dev": "bun run desktop",
-    "desktop:pack": "electron-builder --dir",
-    "desktop:appimage": "electron-builder --linux AppImage",
+    "runtime:prepare": "node scripts/prepare-runtime.mjs",
+    "desktop:pack": "bun run runtime:prepare && electron-builder --dir",
+    "desktop:appimage": "bun run runtime:prepare && electron-builder --linux AppImage",
+    "launcher": "electron launcher/main.cjs",
+    "launcher:appimage": "electron-builder --config launcher/electron-builder.json --linux AppImage",
+    "admin": "electron admin/main.cjs",
+    "admin:appimage": "electron-builder --config admin/electron-builder.json --linux AppImage",
     "dev:cheats": "ASTROGUE_DEV=1 bun run start",
     "clean:modules": "bun scripts/clean.mjs",
     "showcase": "node showcase/capture.mjs",
@@ -55,8 +60,12 @@
         "to": "app/package.json"
       },
       {
-        "from": "bridge.js",
-        "to": "game/bridge.js"
+        "from": "start.js",
+        "to": "game/start.js"
+      },
+      {
+        "from": "business/server.js",
+        "to": "game/business/server.js"
       },
       {
         "from": "client",
@@ -83,8 +92,8 @@
         "to": "game/node_modules/mariadb"
       },
       {
-        "from": "database/schema.sql",
-        "to": "game/database/schema.sql"
+        "from": "database",
+        "to": "game/database"
       },
       {
         "from": "showcase/output",
@@ -112,6 +121,14 @@
       {
         "from": ".env.example",
         "to": "game/.env.example"
+      },
+      {
+        "from": "runtime/lua",
+        "to": "runtime/lua"
+      },
+      {
+        "from": "runtime/LUA-LICENSE.txt",
+        "to": "runtime/LUA-LICENSE.txt"
       }
     ],
     "directories": {

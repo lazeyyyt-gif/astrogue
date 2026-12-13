@@ -18,9 +18,14 @@ local SimulationService = {
 function SimulationService:initialize()
   if self.initialized then return end
   local MessageService = self.factory.get("MessageService")
+  MessageService:on("pause", function()
+    if self.phase == "playing" then self:setPhase("paused") end
+  end)
+  MessageService:on("resume", function()
+    if self.phase == "paused" then self:setPhase("playing") end
+  end)
   MessageService:on("menu", function()
     self.player = nil
-    self.phase = "menu"
     self.enemies = {}
     self.projectiles = {}
     self.orbs = {}
@@ -28,6 +33,7 @@ function SimulationService:initialize()
     self.fx = {}
     self.acidPuddles = {}
     self.factory.get("InputService"):reset()
+    self:setPhase("menu")
   end)
   self.nextEntityId = 1
   self.enemies = {}
@@ -76,9 +82,9 @@ end
 
 function SimulationService:setPhase(newPhase)
   self.phase = newPhase
-  if newPhase == "gameover" then
+  if newPhase == "gameover" or newPhase == "victory" then
     local saveService = self.factory.services.SaveService
-    if saveService and saveService.initialized then saveService:deleteActive() end
+    if saveService and saveService.initialized then saveService:deactivate() end
   end
   if newPhase == "gameover" or newPhase == "victory" then
     local progressionService = self.factory.services.ProgressionService
@@ -215,7 +221,7 @@ function SimulationService:buildSnapshot()
       cameraX = 0,
       cameraY = 0,
       wave = 0,
-      totalWaves = 10,
+      totalWaves = require("GameBalance").waves.total,
       intermission = false,
       cards = {},
     }
@@ -234,6 +240,7 @@ function SimulationService:buildSnapshot()
       x = math.floor(e.x * 10) / 10,
       y = math.floor(e.y * 10) / 10,
       type = e.type,
+      shape = e.shape,
       hp = math.floor(e.hp),
       maxHp = e.maxHp,
       state = e.state,

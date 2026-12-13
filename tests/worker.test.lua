@@ -108,6 +108,79 @@ CombatService:updatePrismBeam(prism, 0.2)
 assert(prismTarget.hp < prismTargetHp)
 assert(prismTarget.meltTimer > 0)
 EnemyService:updateEnemy(prismTarget, 0.1, prism)
+
+local Projectile = require("Projectile")
+prism.prismBeam = nil
+prism.x = 1000
+prism.y = 1000
+prism.angle = 0
+prism.prismChainCooldown = 0
+prism.prismChainBeam = nil
+SimulationService.player = prism
+SimulationService.enemies = {}
+SimulationService.projectiles = {
+  Projectile.new(7001, "enemy", "ball", 1300, 1000, 0, 0, 12, 8),
+  Projectile.new(7002, "enemy", "eyeOrb", 1500, 1000, 0, 0, 9, 7),
+}
+local firstBounceTarget = EnemyService:spawn("red", 1050, 1000)
+local secondBounceTarget = EnemyService:spawn("red", 1200, 1000)
+local thirdBounceTarget = EnemyService:spawn("red", 1400, 1000)
+local firstBounceHp = firstBounceTarget.hp
+local secondBounceHp = secondBounceTarget.hp
+local thirdBounceHp = thirdBounceTarget.hp
+InputService.mouseX = 1100
+InputService.mouseY = 1000
+PlayerService:startPrismChain(prism, InputService)
+assert(prism.prismChainCooldown == 10, "Prism chain beam must have a ten-second cooldown")
+CombatService:updatePrismChainBeam(prism, 0.1)
+assert(prism.prismChainBeam.bounceCount == 2, "Prism chain beam must bounce from every projectile in its path")
+assert(SimulationService.projectiles[1].dead and SimulationService.projectiles[2].dead, "Chain beam must consume projectiles it bounces from")
+assert(firstBounceTarget.hp < firstBounceHp and secondBounceTarget.hp < secondBounceHp and thirdBounceTarget.hp < thirdBounceHp, "Every chain segment must damage enemies")
+local firstBounceDamage = firstBounceHp - firstBounceTarget.hp
+local secondBounceDamage = secondBounceHp - secondBounceTarget.hp
+local thirdBounceDamage = thirdBounceHp - thirdBounceTarget.hp
+assert(firstBounceDamage < secondBounceDamage and secondBounceDamage < thirdBounceDamage, "Chain beam damage must increase after every bounce")
+local activeChain = prism.prismChainBeam
+PlayerService:startPrismChain(prism, InputService)
+assert(prism.prismChainBeam == activeChain, "Chain beam must not restart while its cooldown is active")
+
+SimulationService.enemies = {}
+SimulationService.projectiles = {}
+prism.prismSurgeCooldown = 0
+prism.prismSurgeBeam = nil
+prism.prismGodMode = false
+prism.angle = 0
+local surgeTarget = EnemyService:spawn("red", 1200, 1000)
+local surgeTargetHp = surgeTarget.hp
+PlayerService:startPrismSurge(prism)
+assert(prism.prismSurgeCooldown == 1.5, "Surge laser must have a 1.5-second cooldown")
+assert(prism.prismSurgeBeam.duration == 5 and prism.prismSurgeBeam.radius == 12, "Surge laser must be a narrow five-second beam")
+assert(prism.prismSurgeBeam.angle == prism.angle and prism.prismSurgeBeam.length == 2500, "Surge laser must follow ship rotation and extend beyond the screen")
+CombatService:updatePrismSurgeBeam(prism, 0.1)
+assert(surgeTarget.hp < surgeTargetHp and prism.prismSurgeBeam ~= nil, "Surge laser must damage targets and remain active")
+CombatService:updatePrismSurgeBeam(prism, 4.9)
+assert(prism.prismSurgeBeam == nil, "Surge laser must end after five seconds")
+
+SimulationService.enemies = {}
+local godTarget = EnemyService:spawn("red", 1050, 1000)
+local godTargetHp = godTarget.hp
+prism.prismGodMode = true
+prism.prismBeam = {
+  x = 1500,
+  y = 1000,
+  angle = 0,
+  phase = "fire",
+  timer = 1,
+  elapsed = 0,
+  duration = 1,
+  hitIds = {},
+  length = 100,
+}
+CombatService:updatePrismBeam(prism, 0.1)
+assert(math.abs((godTargetHp - godTarget.hp) - 13) < 0.001, "God mode must double Spectrum beam damage")
+PlayerService:togglePrismGodMode(prism)
+assert(not prism.prismGodMode, "God mode must be a toggle")
+
 local heatedIntensity = prismTarget.meltIntensity
 local heatedColor = prismTarget.color
 assert(heatedIntensity > 0 and heatedColor ~= prismTarget.baseColor)

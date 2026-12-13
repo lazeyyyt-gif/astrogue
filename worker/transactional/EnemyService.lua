@@ -1,4 +1,5 @@
 local Enemy = require("Enemy")
+local GameBalance = require("GameBalance")
 
 local EnemyService = {
   name = "EnemyService",
@@ -8,18 +9,7 @@ local EnemyService = {
 
 function EnemyService:initialize()
   if self.initialized then return end
-  self.defs = {
-    red = {type = "red", health = 25, speed = 95, radius = 16, contactDamage = 5, damageStat = 5, color = "#ff5252"},
-    mini = {type = "mini", health = 6, speed = 155, radius = 8, contactDamage = 1, damageStat = 1, color = "#ff9a9a"},
-    yellow = {type = "yellow", health = 40, speed = 78, radius = 16, contactDamage = 8, damageStat = 8, color = "#ffe14d"},
-    green = {type = "green", health = 30, speed = 110, radius = 18, contactDamage = 5, damageStat = 12, color = "#54d968", fireDelay = 0.6},
-    tank = {type = "tank", health = 450, speed = 42, radius = 48, contactDamage = 8, damageStat = 25, color = "#a76cff"},
-    hivemind = {type = "hivemind", health = 1500, speed = 52, radius = 76, contactDamage = 18, damageStat = 18, color = "#a84f82"},
-    eyeBoss = {type = "eyeBoss", health = 2400, speed = 34, radius = 92, contactDamage = 24, damageStat = 30, color = "#d7e5ff"},
-    hiveExploder = {type = "hiveExploder", health = 32, speed = 145, radius = 17, contactDamage = 5, damageStat = 20, color = "#ff754d", explodeRadius = 105},
-    hiveRanged = {type = "hiveRanged", health = 48, speed = 76, radius = 19, contactDamage = 4, damageStat = 5, color = "#d88bff", fireDelay = 1.5},
-    hiveFighter = {type = "hiveFighter", health = 28, speed = 128, radius = 15, contactDamage = 9, damageStat = 9, color = "#db526f"},
-  }
+  self.defs = GameBalance.enemies
 end
 
 function EnemyService:spawn(enemyType, x, y)
@@ -200,6 +190,10 @@ function EnemyService:onEnemyDeath(enemy)
   local LevelingService = self.factory.get("LevelingService")
   local ProgressionService = self.factory.services.ProgressionService
   LevelingService:dropOrbs(enemy)
+  local player = SimulationService.player
+  if player and not player.dead and (player.skills.vampire or 0) > 0 then
+    player.hp = math.min(player.maxHp, player.hp + GameBalance.skills.vampireHealingPerKill * player.skills.vampire)
+  end
   local isBoss = enemy.type == "hivemind" or enemy.type == "eyeBoss"
   local points = isBoss and 5000 or (enemy.type:find("hive") and 180 or (enemy.type == "tank" and 600 or 100))
   if isBoss then self.factory.get("ProgressionService"):addPrisms(100) end
