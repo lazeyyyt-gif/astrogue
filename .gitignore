@@ -1,0 +1,11 @@
+node_modules/
+dist/
+runtime/lua
+progression.json
+save-slots.json
+.env
+.env.*
+!.env.example
+*.tmp
+*.download
+.DS_Store
